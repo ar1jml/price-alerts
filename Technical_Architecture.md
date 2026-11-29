@@ -2,13 +2,13 @@
 
 ## 1. Current status
 
-The backend currently implements account registration and login. The Vue/Vite frontend contains screens and a login prototype, but it does not yet call the authentication API. Product tracking, scheduled price collection, price history, and notifications are planned components, not current services.
+The backend implements account registration and login, and the Vue/Vite registration and sign-in forms call those authentication endpoints. A successful sign-in stores the access token in browser local storage and navigates to the dashboard. The dashboard screens are still prototypes and do not load product data from the backend. Product tracking, scheduled price collection, price history, and notifications are planned components, not current services.
 
 ## 2. Current system
 
 ```mermaid
 flowchart LR
-    Browser["Vue 3 / Vite UI<br/>API integration pending"]
+    Browser["Vue 3 / Vite UI<br/>registration and sign-in"]
     Client["Swagger UI or API client"]
     API["FastAPI<br/>/api/v1/auth"]
     Schema["Pydantic auth schemas"]
@@ -17,7 +17,7 @@ flowchart LR
     DBSession["SQLAlchemy session"]
     DB[("PostgreSQL")]
 
-    Browser -. planned connection .-> API
+    Browser --> API
     Client --> API
     API --> Schema
     API --> Service

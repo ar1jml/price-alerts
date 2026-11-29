@@ -20,10 +20,11 @@ Price Alerts is an early-stage price-tracking application. The goal is to help s
 
 - Backend user registration and login endpoints
 - Password hashing and JWT access-token creation
+- Vue registration/sign-in forms connected to the authentication API
 - Vue 3/Vite dashboard interface prototype
 - PostgreSQL user model and backend tests
 
-The frontend is not yet connected to the authentication API. Product monitoring, price history, scheduled checks, and notifications are planned work, not implemented features.
+The authentication UI sends registration and login requests to the backend and stores the access token after a successful login. Dashboard data is still prototype content. Product monitoring, price history, scheduled checks, and notifications are planned work, not implemented features.
 
 ## Product direction
 

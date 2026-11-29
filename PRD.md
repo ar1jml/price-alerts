@@ -29,7 +29,7 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | --- | --- |
 | Register an account | Implemented in the backend |
 | Log in and receive a JWT access token | Implemented in the backend |
-| Connect the Vue login UI to the backend | Planned |
+| Connect the Vue registration and login UI to the backend | Implemented |
 | Add and manage tracked products | Planned |
 | Set a target price per product | Planned |
 | Store and display price history | Planned |
