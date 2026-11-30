@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+import Settings from '../../src/views/Settings.vue'
+import { currentUser } from '../../src/services/api'
+
+function jsonResponse(data) {
+  return {
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify(data),
+  }
+}
+
+describe('Settings avatar upload', () => {
+  beforeEach(() => {
+    localStorage.setItem('access_token', 'test-token')
+    currentUser.value = null
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    currentUser.value = null
+    vi.unstubAllGlobals()
+  })
+
+  it('uploads the selected image and displays the saved avatar', async () => {
+    const profile = {
+      id: 1,
+      email: 'shopper@example.com',
+      avatar_url: null,
+    }
+    const updatedProfile = {
+      ...profile,
+      avatar_url: '/uploads/avatars/abc123.png',
+    }
+    fetch
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse(updatedProfile))
+
+    const wrapper = mount(Settings)
+    await flushPromises()
+
+    const file = new File(['image'], 'profile.png', { type: 'image/png' })
+    const input = wrapper.find('#avatar-file')
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      value: [file],
+    })
+    await input.trigger('change')
+    await wrapper.find('.card-footer .primary-btn').trigger('click')
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    const [url, options] = fetch.mock.calls[1]
+    expect(url).toBe('http://127.0.0.1:8000/api/v1/auth/me/avatar')
+    expect(options.method).toBe('PUT')
+    expect(options.headers.Authorization).toBe('Bearer test-token')
+    expect(options.body).toBeInstanceOf(FormData)
+    expect(wrapper.find('.profile-preview img').attributes('src')).toBe(
+      'http://127.0.0.1:8000/uploads/avatars/abc123.png',
+    )
+    expect(wrapper.text()).toContain('Profile photo updated.')
+  })
+})
