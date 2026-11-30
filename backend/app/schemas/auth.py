@@ -21,5 +21,6 @@ class TokenResponse(BaseModel):
 class UserResponse(BaseModel):
     id: int
     email: EmailStr
+    avatar_url: str | None = None
 
     model_config = {"from_attributes": True}
