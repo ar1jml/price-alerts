@@ -3,12 +3,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 
 from app.api.auth import router as auth_router
 from app.db.base import Base
 from app.db.session import engine
 from app.models.user import User
+from app.services.avatar_storage import AVATAR_DIRECTORY, AVATAR_URL_PREFIX
 
 
 @asynccontextmanager
@@ -35,11 +37,16 @@ frontend_origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=frontend_origins,
-    allow_methods=["POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth_router, prefix="/api/v1")
+app.mount(
+    AVATAR_URL_PREFIX,
+    StaticFiles(directory=AVATAR_DIRECTORY, check_dir=False),
+    name="avatars",
+)
 
 
 @app.get("/")
