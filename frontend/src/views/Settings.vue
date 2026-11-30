@@ -13,36 +13,62 @@
       <div class="section-header">
         <div>
           <h2>Profile Information</h2>
-          <p>Update your personal account information.</p>
+          <p>Manage your account photo and email address.</p>
         </div>
       </div>
 
       <div class="form-grid">
         <div class="form-group">
-          <label>Full Name</label>
-          <input v-model="profile.name" type="text" />
+          <label>Email Address</label>
+          <input :value="currentUser?.email ?? ''" type="email" readonly />
         </div>
 
         <div class="form-group">
-          <label>Email Address</label>
-          <input v-model="profile.email" type="email" />
+          <label for="avatar-file">Profile Photo</label>
+          <input
+            id="avatar-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            :disabled="isUploading"
+            @change="selectAvatar"
+          />
+          <small>JPEG, PNG, or WebP. Maximum file size: 5 MB.</small>
         </div>
       </div>
 
       <div class="profile-preview">
         <div class="avatar">
-          {{ initials }}
+          <img
+            v-if="avatarUrl"
+            :src="avatarUrl"
+            alt="Your profile photo"
+          />
+          <span v-else>{{ initials }}</span>
         </div>
 
         <div>
-          <strong>{{ profile.name }}</strong>
-          <span>{{ profile.email }}</span>
+          <strong>{{ currentUser?.email ?? 'Your account' }}</strong>
+          <span>{{ selectedFileName || 'Profile photo' }}</span>
         </div>
       </div>
 
+      <p v-if="isLoadingProfile" class="profile-message" role="status">
+        Loading your profile…
+      </p>
+      <p v-if="profileError" class="profile-message is-error" role="alert">
+        {{ profileError }}
+      </p>
+      <p v-else-if="profileMessage" class="profile-message is-success" role="status">
+        {{ profileMessage }}
+      </p>
+
       <div class="card-footer">
-        <button class="primary-btn" @click="saveProfile">
-          Save Changes
+        <button
+          class="primary-btn"
+          :disabled="!selectedAvatar || isUploading"
+          @click="uploadSelectedAvatar"
+        >
+          {{ isUploading ? 'Uploading…' : 'Upload Photo' }}
         </button>
       </div>
     </section>
@@ -209,12 +235,22 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import {
+  currentUser,
+  getAvatarUrl,
+  loadCurrentUser,
+  uploadAvatar,
+} from '../services/api'
 
-const profile = reactive({
-  name: 'Arafat',
-  email: 'arafat@example.com'
-})
+const selectedAvatar = ref(null)
+const isUploading = ref(false)
+const profileError = ref('')
+const profileMessage = ref('')
+const isLoadingProfile = ref(true)
+
+const selectedFileName = computed(() => selectedAvatar.value?.name ?? '')
+const avatarUrl = computed(() => getAvatarUrl(currentUser.value?.avatar_url))
 
 const password = reactive({
   current: '',
@@ -234,17 +270,61 @@ const preferences = reactive({
 })
 
 const initials = computed(() => {
-  return profile.name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase()
+  const username = currentUser.value?.email?.split('@')[0] ?? ''
+  const parts = username.split(/[._-]+/).filter(Boolean)
+  return parts.slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
 })
 
-function saveProfile() {
-  console.log('Profile saved:', profile)
-  alert('Profile updated successfully.')
+onMounted(async () => {
+  try {
+    await loadCurrentUser()
+  } catch (error) {
+    profileError.value = error instanceof Error
+      ? error.message
+      : 'Unable to load your profile.'
+  } finally {
+    isLoadingProfile.value = false
+  }
+})
+
+function selectAvatar(event) {
+  const file = event.target.files?.[0] ?? null
+  selectedAvatar.value = null
+  profileError.value = ''
+  profileMessage.value = ''
+
+  if (!file) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    profileError.value = 'Choose a JPEG, PNG, or WebP image.'
+    event.target.value = ''
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    profileError.value = 'Avatar image must be 5 MB or smaller.'
+    event.target.value = ''
+    return
+  }
+
+  selectedAvatar.value = file
+}
+
+async function uploadSelectedAvatar() {
+  if (!selectedAvatar.value || isUploading.value) return
+
+  isUploading.value = true
+  profileError.value = ''
+  profileMessage.value = ''
+  try {
+    await uploadAvatar(selectedAvatar.value)
+    selectedAvatar.value = null
+    profileMessage.value = 'Profile photo updated.'
+  } catch (error) {
+    profileError.value = error instanceof Error
+      ? error.message
+      : 'Unable to upload your profile photo.'
+  } finally {
+    isUploading.value = false
+  }
 }
 
 function changePassword() {
@@ -370,6 +450,21 @@ function deactivateAccount() {
   outline: none;
 }
 
+.form-group input[type='file'] {
+  height: auto;
+  min-height: 46px;
+  padding: 10px 12px;
+}
+
+.form-group input[readonly] {
+  background: #f8fafc;
+}
+
+.form-group small {
+  color: #7a8494;
+  font-size: 12px;
+}
+
 .form-group input:focus,
 .form-group select:focus {
   border-color: #2864dc;
@@ -399,6 +494,32 @@ function deactivateAccount() {
   justify-content: center;
   font-weight: 700;
   font-size: 18px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-message {
+  margin: 0 28px 18px;
+  font-size: 14px;
+}
+
+.profile-message.is-error {
+  color: #b42318;
+}
+
+.profile-message.is-success {
+  color: #067647;
+}
+
+.primary-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .profile-preview div:last-child {
