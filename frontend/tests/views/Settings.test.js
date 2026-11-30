@@ -28,6 +28,7 @@ describe('Settings avatar upload', () => {
   it('uploads the selected image and displays the saved avatar', async () => {
     const profile = {
       id: 1,
+      first_name: 'Arafat',
       email: 'shopper@example.com',
       avatar_url: null,
     }
@@ -62,5 +63,31 @@ describe('Settings avatar upload', () => {
       'http://127.0.0.1:8000/uploads/avatars/abc123.png',
     )
     expect(wrapper.text()).toContain('Profile photo updated.')
+  })
+
+  it('saves the first name to the authenticated profile', async () => {
+    const profile = {
+      id: 1,
+      first_name: null,
+      email: 'shopper@example.com',
+      avatar_url: null,
+    }
+    const updatedProfile = { ...profile, first_name: 'Arafat' }
+    fetch
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse(updatedProfile))
+
+    const wrapper = mount(Settings)
+    await flushPromises()
+    await wrapper.find('#profile-first-name').setValue('Arafat')
+    await wrapper.find('.card-footer .secondary-btn').trigger('click')
+    await flushPromises()
+
+    const [url, options] = fetch.mock.calls[1]
+    expect(url).toBe('http://127.0.0.1:8000/api/v1/auth/me')
+    expect(options.method).toBe('PATCH')
+    expect(JSON.parse(options.body)).toEqual({ first_name: 'Arafat' })
+    expect(wrapper.find('.profile-preview strong').text()).toBe('Arafat')
+    expect(wrapper.text()).toContain('First name saved.')
   })
 })

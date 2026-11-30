@@ -41,7 +41,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 Replace the database URL placeholders with credentials for your local PostgreSQL instance. The database itself must exist before starting the API; the application creates its tables at startup.
 
-For an existing database, apply `backend/migrations/0001_add_user_avatar_url.sql` once before starting the updated API. Local avatar files are stored under `backend/uploads/avatars/` and served by the API. This local filesystem storage is intended for development; use durable object storage when deploying, since local app files may not persist across deployments or instances.
+For an existing database, apply the SQL files in `backend/migrations/` in order before starting the updated API. Local avatar files are stored under `backend/uploads/avatars/` and served by the API. This local filesystem storage is intended for development; use durable object storage when deploying, since local app files may not persist across deployments or instances.
 
 ## 3. Start the backend
 
@@ -65,6 +65,7 @@ Content-Type: application/json
 
 ```json
 {
+  "first_name": "Arafat",
   "email": "shopper@example.com",
   "password": "a-local-test-password"
 }
@@ -85,6 +86,10 @@ Content-Type: application/json
 ```
 
 Successful login returns an `access_token` and `token_type`. The frontend registration and sign-in forms use these endpoints; after registration, the form flips to sign in.
+
+The registration form collects a first name. Existing users can add or update theirs in Settings; the authenticated profile endpoint returns the saved name.
+
+Update the signed-in user's first name with `PATCH /api/v1/auth/me` and a JSON body such as `{"first_name":"Arafat"}`.
 
 Authenticated users can upload a JPEG, PNG, or WebP profile photo (up to 5 MB) from Settings. The API validates and re-encodes the image before storing it.
 

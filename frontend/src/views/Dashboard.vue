@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard">
+  <div class="dashboard" @click="closeNotificationPanel">
 
     <!-- Mobile Overlay -->
     <div
@@ -153,14 +153,103 @@
         <div class="topbar-right">
 
           <!-- Notifications -->
-          <button
-            type="button"
-            class="notification-button"
-            aria-label="Notifications"
-          >
-            ♢
-            <span class="notification-dot"></span>
-          </button>
+          <div class="notification-menu" @click.stop>
+            <button
+              type="button"
+              class="notification-button"
+              :aria-label="hasUnreadAlerts ? 'Notifications with unread alerts' : 'Notifications'"
+              aria-controls="notification-panel"
+              :aria-expanded="notificationPanelOpen"
+              @click="notificationPanelOpen = !notificationPanelOpen"
+            >
+              <svg
+                class="notification-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                <path d="M10 21h4" />
+              </svg>
+              <span v-if="hasUnreadAlerts" class="notification-dot" aria-hidden="true"></span>
+            </button>
+
+            <section
+              v-if="notificationPanelOpen"
+              id="notification-panel"
+              class="notification-panel"
+              aria-label="Recent notifications"
+            >
+              <header class="notification-panel-header">
+                <h2>Notifications</h2>
+                <button
+                  type="button"
+                  class="mark-notifications-read"
+                  :disabled="!hasUnreadAlerts"
+                  @click="markAllNotificationsRead"
+                >
+                  Mark all as read
+                </button>
+              </header>
+
+              <div v-if="mockAlerts.length" class="notification-list">
+                <div
+                  v-for="alert in mockAlerts"
+                  :key="alert.id"
+                  class="notification-item"
+                  :class="{ 'notification-item-unread': !alert.read }"
+                >
+                  <button
+                    type="button"
+                    class="notification-item-main"
+                    @click="markNotificationRead(alert)"
+                  >
+                    <span
+                      class="notification-item-icon"
+                      :class="alert.type"
+                      aria-hidden="true"
+                    >
+                      {{ alert.type === 'drop' ? '↓' : '↑' }}
+                    </span>
+                    <span class="notification-item-content">
+                      <span class="notification-message">
+                        <strong>{{ alert.product }}</strong> at {{ alert.store }}:
+                        {{ alert.message }}
+                      </span>
+                      <span class="notification-time">{{ alert.time }}</span>
+                    </span>
+                    <span
+                      v-if="!alert.read"
+                      class="notification-item-unread-dot"
+                      aria-label="Unread"
+                    ></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="notification-dismiss"
+                    :aria-label="`Dismiss ${alert.product} notification`"
+                    title="Dismiss notification"
+                    @click="dismissNotification(alert)"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+              <p v-else class="notification-empty">You have no notifications.</p>
+
+              <router-link
+                to="/dashboard/alerts"
+                class="notification-view-all"
+                @click="notificationPanelOpen = false"
+              >
+                View all alerts
+              </router-link>
+            </section>
+          </div>
 
           <!-- User -->
           <div class="user-menu">
@@ -194,20 +283,22 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { currentUser, getAvatarUrl, loadCurrentUser } from '../services/api'
+import { mockAlerts } from '../services/mockAlerts'
 
 const router = useRouter()
 
 const searchQuery = ref('')
 const mobileMenuOpen = ref(false)
+const notificationPanelOpen = ref(false)
 const profileError = ref('')
 const userLabel = computed(() => {
-  return currentUser.value?.email ?? profileError.value ?? 'Loading account…'
+  return currentUser.value?.first_name ?? profileError.value ?? 'Your profile'
 })
+const hasUnreadAlerts = computed(() => mockAlerts.value.some(alert => !alert.read))
 const avatarUrl = computed(() => getAvatarUrl(currentUser.value?.avatar_url))
 const userInitials = computed(() => {
-  const username = currentUser.value?.email?.split('@')[0] ?? ''
-  const parts = username.split(/[._-]+/).filter(Boolean)
-  return parts.slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
+  const firstName = currentUser.value?.first_name?.trim() ?? ''
+  return firstName.charAt(0).toUpperCase() || '?'
 })
 
 onMounted(async () => {
@@ -222,9 +313,28 @@ onMounted(async () => {
 
 function logout() {
   mobileMenuOpen.value = false
+  notificationPanelOpen.value = false
   window.localStorage.removeItem('access_token')
   currentUser.value = null
   router.push('/login')
+}
+
+function closeNotificationPanel() {
+  notificationPanelOpen.value = false
+}
+
+function markNotificationRead(alert) {
+  alert.read = true
+}
+
+function dismissNotification(alert) {
+  mockAlerts.value = mockAlerts.value.filter(item => item.id !== alert.id)
+}
+
+function markAllNotificationsRead() {
+  mockAlerts.value.forEach(alert => {
+    alert.read = true
+  })
 }
 </script>
 
@@ -406,9 +516,7 @@ function logout() {
 
   gap: 20px;
 
-  position: sticky;
-  top: 0;
-
+  position: relative;
   z-index: 100;
 }
 
@@ -480,6 +588,10 @@ function logout() {
 
 /* Notifications */
 
+.notification-menu {
+  position: relative;
+}
+
 .notification-button {
   position: relative;
 
@@ -504,18 +616,192 @@ function logout() {
   color: #2563eb;
 }
 
+.notification-icon {
+  width: 21px;
+  height: 21px;
+}
+
 .notification-dot {
   position: absolute;
-
-  top: 3px;
-  right: 3px;
-
-  width: 7px;
-  height: 7px;
-
-  background: #ef4444;
-
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #ffffff;
   border-radius: 50%;
+  background: #ef4444;
+}
+
+.notification-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -16px;
+  z-index: 20;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  color: #1f2937;
+}
+
+.notification-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #d1d5db;
+}
+
+.notification-panel-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.mark-notifications-read {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mark-notifications-read:disabled {
+  color: #9ca3af;
+  cursor: default;
+}
+
+.notification-list {
+  max-height: min(320px, calc(100vh - 220px));
+  overflow-y: auto;
+}
+
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #d1d5db;
+  background: #ffffff;
+  color: inherit;
+}
+
+.notification-item-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.notification-item:hover {
+  background: #f9fafb;
+}
+
+.notification-item-unread {
+  background: #f8fbff;
+}
+
+.notification-item-icon {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.notification-item-icon.drop {
+  color: #16a34a;
+}
+
+.notification-item-icon.increase {
+  color: #dc2626;
+}
+
+.notification-item-content {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.notification-message {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.notification-time {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.notification-item-unread-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #2563eb;
+}
+
+.notification-dismiss {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.notification-dismiss:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.notification-empty {
+  margin: 0;
+  padding: 24px 20px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.notification-view-all {
+  padding: 10px 16px;
+  color: #2563eb;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.notification-view-all:hover {
+  background: #f9fafb;
 }
 
 /* User */
@@ -686,8 +972,8 @@ function logout() {
     gap: 10px;
   }
 
-  .notification-button {
-    display: none;
+  .notification-panel {
+    right: -48px;
   }
 }
 </style>

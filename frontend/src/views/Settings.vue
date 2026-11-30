@@ -1,4 +1,4 @@
-<template>
+ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);<template>
   <div class="settings-page">
     <!-- Page Header -->
     <div class="page-header">
@@ -13,11 +13,23 @@
       <div class="section-header">
         <div>
           <h2>Profile Information</h2>
-          <p>Manage your account photo and email address.</p>
+          <p>Manage your first name, account photo, and email address.</p>
         </div>
       </div>
 
       <div class="form-grid">
+        <div class="form-group">
+          <label for="profile-first-name">First Name</label>
+          <input
+            id="profile-first-name"
+            v-model.trim="firstName"
+            type="text"
+            maxlength="80"
+            autocomplete="given-name"
+            required
+          />
+        </div>
+
         <div class="form-group">
           <label>Email Address</label>
           <input :value="currentUser?.email ?? ''" type="email" readonly />
@@ -47,8 +59,9 @@
         </div>
 
         <div>
-          <strong>{{ currentUser?.email ?? 'Your account' }}</strong>
-          <span>{{ selectedFileName || 'Profile photo' }}</span>
+          <strong>{{ firstName || 'Your account' }}</strong>
+          <span>{{ currentUser?.email ?? '' }}</span>
+          <span v-if="selectedFileName">{{ selectedFileName }}</span>
         </div>
       </div>
 
@@ -63,6 +76,13 @@
       </p>
 
       <div class="card-footer">
+        <button
+          class="secondary-btn"
+          :disabled="isSavingProfile || isLoadingProfile || !firstName.trim()"
+          @click="saveFirstName"
+        >
+          {{ isSavingProfile ? 'Saving…' : 'Save Name' }}
+        </button>
         <button
           class="primary-btn"
           :disabled="!selectedAvatar || isUploading"
@@ -240,11 +260,14 @@ import {
   currentUser,
   getAvatarUrl,
   loadCurrentUser,
+  updateCurrentUserProfile,
   uploadAvatar,
 } from '../services/api'
 
+const firstName = ref('')
 const selectedAvatar = ref(null)
 const isUploading = ref(false)
+const isSavingProfile = ref(false)
 const profileError = ref('')
 const profileMessage = ref('')
 const isLoadingProfile = ref(true)
@@ -270,14 +293,14 @@ const preferences = reactive({
 })
 
 const initials = computed(() => {
-  const username = currentUser.value?.email?.split('@')[0] ?? ''
-  const parts = username.split(/[._-]+/).filter(Boolean)
-  return parts.slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
+  const name = firstName.value.trim()
+  return name.charAt(0).toUpperCase() || '?'
 })
 
 onMounted(async () => {
   try {
-    await loadCurrentUser()
+    const user = await loadCurrentUser()
+    firstName.value = user.first_name ?? ''
   } catch (error) {
     profileError.value = error instanceof Error
       ? error.message
@@ -286,6 +309,25 @@ onMounted(async () => {
     isLoadingProfile.value = false
   }
 })
+
+async function saveFirstName() {
+  if (!firstName.value.trim() || isSavingProfile.value) return
+
+  isSavingProfile.value = true
+  profileError.value = ''
+  profileMessage.value = ''
+  try {
+    const user = await updateCurrentUserProfile(firstName.value.trim())
+    firstName.value = user.first_name ?? ''
+    profileMessage.value = 'First name saved.'
+  } catch (error) {
+    profileError.value = error instanceof Error
+      ? error.message
+      : 'Unable to save your first name.'
+  } finally {
+    isSavingProfile.value = false
+  }
+}
 
 function selectAvatar(event) {
   const file = event.target.files?.[0] ?? null
@@ -545,6 +587,7 @@ function deactivateAccount() {
   border-top: 1px solid #edf1f5;
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 /* Buttons */

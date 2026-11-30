@@ -8,5 +8,8 @@ describe('Login.vue', () => {
     const wrapper = mount(Login)
 
     expect(wrapper.exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Continue with Google')
+    expect(wrapper.find('header.site-header').exists()).toBe(true)
+    expect(wrapper.find('footer.site-footer').text()).toContain('Start tracking for free')
   })
 })

@@ -37,7 +37,7 @@ frontend_origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=frontend_origins,
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "PATCH", "POST", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
 

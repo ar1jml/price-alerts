@@ -4,7 +4,7 @@
     <!-- Page Header -->
     <div class="page-header">
       <div>
-        <h1>Good morning, Arafat!</h1>
+        <h1>Good morning, {{ firstName }}!</h1>
         <p>Here's what's happening with your price monitoring.</p>
       </div>
 
@@ -221,8 +221,10 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { currentUser } from '../services/api'
 
 const period = ref('Last 7 days')
+const firstName = computed(() => currentUser.value?.first_name || 'there')
 
 const products = [
   {

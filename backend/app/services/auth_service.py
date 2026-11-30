@@ -15,6 +15,7 @@ def register_user(db: Session, user_data: UserCreate) -> User:
         raise ValueError("Email is already registered")
 
     user = User(
+        first_name=user_data.first_name,
         email=user_data.email,
         hashed_password=hash_password(user_data.password),
     )

@@ -40,7 +40,8 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 
 ### Accounts
 
-- Registration accepts an email and password.
+- Registration accepts a first name, email, and password.
+- Users can update their first name in account settings.
 - Email addresses must be unique.
 - Passwords must meet the API's minimum length requirement.
 - Login verifies the supplied password against the stored password hash.

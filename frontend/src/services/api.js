@@ -50,6 +50,19 @@ export async function loadCurrentUser() {
   return currentUser.value
 }
 
+export async function updateCurrentUserProfile(firstName) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/me`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ first_name: firstName }),
+  })
+  currentUser.value = await readResponse(response)
+  return currentUser.value
+}
+
 export async function uploadAvatar(file) {
   const formData = new FormData()
   formData.append('file', file)

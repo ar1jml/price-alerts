@@ -8,7 +8,13 @@ from sqlalchemy.orm import Session
 from app.core.security import create_access_token, decode_access_token
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserResponse
+from app.schemas.auth import (
+    LoginRequest,
+    TokenResponse,
+    UserCreate,
+    UserProfileUpdate,
+    UserResponse,
+)
 from app.services.avatar_storage import (
     MAX_AVATAR_BYTES,
     AvatarTooLargeError,
@@ -90,6 +96,18 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
 def read_current_user(
     current_user: User = Depends(get_current_user),
 ) -> User:
+    return current_user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_current_user(
+    profile_data: UserProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    current_user.first_name = profile_data.first_name
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

@@ -65,8 +65,10 @@ The current ORM model is `User`:
 | Field | Purpose |
 | --- | --- |
 | `id` | Primary key |
+| `first_name` | User's first name for account display |
 | `email` | Unique account email |
 | `hashed_password` | Password hash; never the original password |
+| `avatar_url` | URL path for the user's uploaded profile photo |
 | `created_at` | Account creation time |
 
 Product, price observation, and alert models do not exist yet.

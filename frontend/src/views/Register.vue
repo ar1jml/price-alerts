@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 const router = useRouter()
 const route = useRoute()
 const isSignIn = ref(route.query.mode === 'signin')
+const firstName = ref('')
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -43,6 +44,7 @@ async function submitForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(!isSignIn.value ? { first_name: firstName.value } : {}),
           email: email.value,
           password: password.value,
         }),
@@ -118,6 +120,20 @@ async function submitForm() {
               <h2>Create your account</h2>
               <p>It only takes a moment.</p>
             </div>
+
+            <label class="auth-field" for="register-first-name">
+              <span>First name</span>
+              <input
+                id="register-first-name"
+                v-model.trim="firstName"
+                type="text"
+                name="first_name"
+                autocomplete="given-name"
+                maxlength="80"
+                placeholder="Your first name"
+                required
+              />
+            </label>
 
             <label class="auth-field" for="register-email">
               <span>Email address</span>
@@ -383,7 +399,7 @@ async function submitForm() {
 
 .auth-card-shell {
   width: 100%;
-  height: 450px;
+  height: 520px;
 }
 
 .auth-card {
@@ -618,7 +634,7 @@ async function submitForm() {
   }
 
   .auth-card-shell {
-    height: 446px;
+    height: 520px;
   }
 
   .auth-face {
