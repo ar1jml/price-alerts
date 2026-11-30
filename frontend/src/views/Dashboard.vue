@@ -165,12 +165,16 @@
           <!-- User -->
           <div class="user-menu">
             <div class="user-avatar">
-              A
+              <img
+                v-if="avatarUrl"
+                :src="avatarUrl"
+                alt=""
+              />
+              <span v-else>{{ userInitials }}</span>
             </div>
 
             <div class="user-info">
-              <strong>Arafat</strong>
-              <span>Admin</span>
+              <strong :title="userLabel">{{ userLabel }}</strong>
             </div>
           </div>
 
@@ -187,16 +191,39 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { currentUser, getAvatarUrl, loadCurrentUser } from '../services/api'
 
 const router = useRouter()
 
 const searchQuery = ref('')
 const mobileMenuOpen = ref(false)
+const profileError = ref('')
+const userLabel = computed(() => {
+  return currentUser.value?.email ?? profileError.value ?? 'Loading account…'
+})
+const avatarUrl = computed(() => getAvatarUrl(currentUser.value?.avatar_url))
+const userInitials = computed(() => {
+  const username = currentUser.value?.email?.split('@')[0] ?? ''
+  const parts = username.split(/[._-]+/).filter(Boolean)
+  return parts.slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
+})
+
+onMounted(async () => {
+  try {
+    await loadCurrentUser()
+  } catch (error) {
+    profileError.value = error instanceof Error
+      ? error.message
+      : 'Unable to load your account.'
+  }
+})
 
 function logout() {
   mobileMenuOpen.value = false
+  window.localStorage.removeItem('access_token')
+  currentUser.value = null
   router.push('/login')
 }
 </script>
@@ -514,6 +541,14 @@ function logout() {
   justify-content: center;
 
   font-weight: 600;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .user-info strong {
@@ -522,6 +557,10 @@ function logout() {
   font-size: 14px;
 
   color: #111827;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-info span {
