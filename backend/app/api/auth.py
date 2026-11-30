@@ -1,15 +1,26 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import logging
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, decode_access_token
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserResponse
+from app.services.avatar_storage import (
+    MAX_AVATAR_BYTES,
+    AvatarTooLargeError,
+    AvatarValidationError,
+    delete_avatar,
+    save_avatar,
+)
 from app.services.auth_service import authenticate_user, register_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 bearer_scheme = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 def get_current_user(
@@ -79,4 +90,52 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
 def read_current_user(
     current_user: User = Depends(get_current_user),
 ) -> User:
+    return current_user
+
+
+@router.put("/me/avatar", response_model=UserResponse)
+def upload_current_user_avatar(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    content = file.file.read(MAX_AVATAR_BYTES + 1)
+    if len(content) > MAX_AVATAR_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Avatar image must be 5 MB or smaller",
+        )
+
+    try:
+        avatar_url, saved_path = save_avatar(content)
+    except AvatarTooLargeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=str(error),
+        ) from error
+    except AvatarValidationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
+
+    old_avatar_url = current_user.avatar_url
+    current_user.avatar_url = avatar_url
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        try:
+            saved_path.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("Could not remove unreferenced avatar file")
+        raise
+    db.refresh(current_user)
+
+    if old_avatar_url and old_avatar_url != avatar_url:
+        try:
+            delete_avatar(old_avatar_url)
+        except OSError:
+            logger.exception("Could not remove replaced avatar for user %s", current_user.id)
+
     return current_user
