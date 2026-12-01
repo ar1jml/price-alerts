@@ -7,8 +7,10 @@ from fastapi.staticfiles import StaticFiles
 
 
 from app.api.auth import router as auth_router
+from app.api.product_watches import router as product_watches_router
 from app.db.base import Base
 from app.db.session import engine
+from app.models.product_watch import ProductWatch
 from app.models.user import User
 from app.services.avatar_storage import AVATAR_DIRECTORY, AVATAR_URL_PREFIX
 
@@ -37,11 +39,12 @@ frontend_origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=frontend_origins,
-    allow_methods=["GET", "PATCH", "POST", "PUT"],
+    allow_methods=["DELETE", "GET", "PATCH", "POST", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(product_watches_router, prefix="/api/v1")
 app.mount(
     AVATAR_URL_PREFIX,
     StaticFiles(directory=AVATAR_DIRECTORY, check_dir=False),
