@@ -1,10 +1,10 @@
 import os
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-
 
 from app.api.auth import router as auth_router
 from app.api.product_watches import router as product_watches_router
@@ -16,7 +16,7 @@ from app.services.avatar_storage import AVATAR_DIRECTORY, AVATAR_URL_PREFIX
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     Base.metadata.create_all(bind=engine)
     yield
 
@@ -53,5 +53,5 @@ app.mount(
 
 
 @app.get("/")
-def root():
+def root() -> dict[str, str]:
     return {"message": "Price Alerts API is running"}
