@@ -1,165 +1,155 @@
 <template>
   <div class="products-page">
-    <!-- Header -->
     <div class="page-header">
       <div>
         <h1>Products</h1>
-        <p>Monitor and track product prices across stores.</p>
+        <p>Track product links and the prices you want to pay.</p>
       </div>
 
-      <button class="add-btn" @click="showModal = true">
-        + Add Product
+      <button class="add-btn" type="button" @click="openCreateDialog">
+        + Add Product Watch
       </button>
     </div>
 
-    <!-- Stats -->
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-icon">📦</div>
         <div>
-          <span>Total Products</span>
-          <strong>{{ products.length }}</strong>
+          <span>Total Watches</span>
+          <strong>{{ watches.length }}</strong>
         </div>
       </div>
 
       <div class="stat-card">
         <div class="stat-icon">👁</div>
         <div>
-          <span>Tracking</span>
-          <strong>{{ trackedProducts }}</strong>
+          <span>Active</span>
+          <strong>{{ activeWatches }}</strong>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">↓</div>
+        <div class="stat-icon">⏸</div>
         <div>
-          <span>Price Drops</span>
-          <strong>{{ priceDrops }}</strong>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-icon">🔔</div>
-        <div>
-          <span>Alerts</span>
-          <strong>{{ activeAlerts }}</strong>
+          <span>Paused</span>
+          <strong>{{ pausedWatches }}</strong>
         </div>
       </div>
     </div>
 
-    <!-- Filters -->
     <div class="filters">
       <input
         v-model="searchQuery"
         type="text"
-        placeholder="Search products..."
+        aria-label="Search product watches"
+        placeholder="Search watches..."
       />
 
-      <select v-model="selectedStore">
-        <option value="">All Stores</option>
-        <option
-          v-for="store in stores"
-          :key="store"
-          :value="store"
-        >
-          {{ store }}
-        </option>
+      <select v-model="selectedStatus" aria-label="Filter by status">
+        <option value="all">All statuses</option>
+        <option value="active">Active</option>
+        <option value="paused">Paused</option>
       </select>
     </div>
 
-    <!-- Products Table -->
+    <p v-if="error" class="error-message" role="alert">
+      {{ error }}
+      <button v-if="!loading && watches.length === 0" type="button" @click="loadWatches">
+        Retry
+      </button>
+    </p>
+
+    <div v-if="loading" class="loading-state" role="status">
+      Loading product watches...
+    </div>
+
     <div class="table-card">
       <div class="table-header">
-        <h2>Tracked Products</h2>
-        <span>{{ filteredProducts.length }} products</span>
+        <h2>Product Watches</h2>
+        <span>{{ filteredWatches.length }} watches</span>
       </div>
 
-      <div class="table-wrapper">
+      <div v-if="!loading" class="table-wrapper">
         <table>
           <thead>
             <tr>
               <th>Product</th>
-              <th>Store</th>
-              <th>Current Price</th>
-              <th>Previous Price</th>
-              <th>Change</th>
+              <th>Product Link</th>
+              <th>Target Price</th>
               <th>Status</th>
-              <th>Action</th>
+              <th>Actions</th>
             </tr>
           </thead>
 
           <tbody>
             <tr
-              v-for="product in filteredProducts"
-              :key="product.id"
+              v-for="watch in filteredWatches"
+              :key="watch.id"
             >
               <td>
                 <div class="product-info">
                   <div class="product-image">
-                    {{ product.name.charAt(0) }}
+                    {{ watch.name.charAt(0).toUpperCase() }}
                   </div>
-
-                  <div>
-                    <strong>{{ product.name }}</strong>
-                    <small>{{ product.category }}</small>
-                  </div>
+                  <strong>{{ watch.name }}</strong>
                 </div>
               </td>
 
-              <td>{{ product.store }}</td>
-
               <td>
-                <strong>${{ product.currentPrice.toFixed(2) }}</strong>
-              </td>
-
-              <td>
-                ${{ product.previousPrice.toFixed(2) }}
-              </td>
-
-              <td>
-                <span
-                  :class="[
-                    'change',
-                    product.change < 0 ? 'down' : 'up'
-                  ]"
+                <a
+                  class="product-link"
+                  :href="watch.product_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="watch.product_url"
                 >
-                  {{ product.change > 0 ? '+' : '' }}{{ product.change }}%
-                </span>
+                  {{ watch.product_url }}
+                </a>
               </td>
+
+              <td><strong>{{ formatTargetPrice(watch) }}</strong></td>
 
               <td>
                 <span
                   :class="[
                     'status',
-                    product.tracking ? 'active' : 'paused'
+                    watch.is_active ? 'active' : 'paused'
                   ]"
                 >
-                  {{ product.tracking ? 'Tracking' : 'Paused' }}
+                  {{ watch.is_active ? 'Active' : 'Paused' }}
                 </span>
               </td>
 
               <td>
                 <div class="actions">
                   <button
+                    type="button"
                     class="action-btn"
-                    @click="viewProduct(product)"
+                    @click="openEditDialog(watch)"
                   >
-                    View
+                    Edit
                   </button>
-
                   <button
+                    type="button"
                     class="action-btn"
-                    @click="toggleTracking(product)"
+                    @click="toggleWatch(watch)"
                   >
-                    {{ product.tracking ? 'Pause' : 'Track' }}
+                    {{ watch.is_active ? 'Pause' : 'Resume' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn delete-btn"
+                    @click="removeWatch(watch)"
+                  >
+                    Delete
                   </button>
                 </div>
               </td>
             </tr>
 
-            <tr v-if="filteredProducts.length === 0">
-              <td colspan="7" class="empty">
-                No products found.
+            <tr v-if="!loading && !error && filteredWatches.length === 0">
+              <td colspan="5" class="empty">
+                {{ watches.length ? 'No watches match your filters.' : 'No product watches yet. Add one to get started.' }}
               </td>
             </tr>
           </tbody>
@@ -167,73 +157,84 @@
       </div>
     </div>
 
-    <!-- Add Product Modal -->
     <div
       v-if="showModal"
       class="modal-overlay"
-      @click.self="showModal = false"
+      @click.self="closeDialog"
     >
-      <div class="modal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="watch-form-title">
         <div class="modal-header">
-          <h2>Add Product</h2>
+          <h2 id="watch-form-title">
+            {{ editingWatch ? 'Edit Product Watch' : 'Add Product Watch' }}
+          </h2>
 
           <button
+            type="button"
             class="close-btn"
-            @click="showModal = false"
+            aria-label="Close dialog"
+            @click="closeDialog"
           >
             ×
           </button>
         </div>
 
-        <form @submit.prevent="addProduct">
+        <form @submit.prevent="saveWatch">
+          <p v-if="formError" class="error-message" role="alert">{{ formError }}</p>
+
           <div class="form-group">
-            <label>Product Name</label>
+            <label for="watch-name">Product Name</label>
             <input
-              v-model="newProduct.name"
+              id="watch-name"
+              v-model="watchForm.name"
               type="text"
               placeholder="Enter product name"
+              maxlength="200"
               required
             />
           </div>
 
           <div class="form-group">
-            <label>Store</label>
-            <select v-model="newProduct.store" required>
-              <option value="">Select store</option>
-
-              <option
-                v-for="store in stores"
-                :key="store"
-                :value="store"
-              >
-                {{ store }}
-              </option>
-            </select>
+            <label for="watch-url">Product URL</label>
+            <input
+              id="watch-url"
+              v-model="watchForm.product_url"
+              type="url"
+              placeholder="https://example.com/product"
+              maxlength="2048"
+              required
+            />
           </div>
 
           <div class="form-group">
-            <label>Current Price</label>
+            <label for="watch-target-price">Target Price</label>
             <input
-              v-model.number="newProduct.currentPrice"
+              id="watch-target-price"
+              v-model="watchForm.target_price"
               type="number"
               step="0.01"
-              min="0"
-              placeholder="0.00"
+              min="0.01"
+              placeholder="Enter your target price"
               required
             />
           </div>
 
           <div class="form-group">
-            <label>Category</label>
+            <label for="watch-currency">Currency Code</label>
             <input
-              v-model="newProduct.category"
+              id="watch-currency"
+              v-model="watchForm.currency"
               type="text"
-              placeholder="e.g. Electronics"
+              placeholder="USD"
+              minlength="3"
+              maxlength="3"
+              pattern="[A-Za-z]{3}"
+              title="Enter a 3-letter currency code, such as USD."
+              required
             />
           </div>
 
-          <button type="submit" class="submit-btn">
-            Add Product
+          <button type="submit" class="submit-btn" :disabled="saving">
+            {{ saving ? 'Saving...' : editingWatch ? 'Save Changes' : 'Add Watch' }}
           </button>
         </form>
       </div>
@@ -242,142 +243,153 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  createProductWatch,
+  deleteProductWatch,
+  listProductWatches,
+  setProductWatchActive,
+  updateProductWatch,
+} from '../services/api'
 
-const stores = [
-  'Amazon',
-  'Walmart',
-  'Best Buy',
-  'eBay'
-]
-
-const products = ref([
-  {
-    id: 1,
-    name: 'Apple AirPods Pro',
-    category: 'Electronics',
-    store: 'Amazon',
-    currentPrice: 199.99,
-    previousPrice: 229.99,
-    change: -13.04,
-    tracking: true
-  },
-  {
-    id: 2,
-    name: 'Samsung Galaxy S24',
-    category: 'Smartphones',
-    store: 'Walmart',
-    currentPrice: 699.99,
-    previousPrice: 749.99,
-    change: -6.67,
-    tracking: true
-  },
-  {
-    id: 3,
-    name: 'Sony WH-1000XM5',
-    category: 'Headphones',
-    store: 'Best Buy',
-    currentPrice: 349.99,
-    previousPrice: 329.99,
-    change: 6.08,
-    tracking: true
-  },
-  {
-    id: 4,
-    name: 'Logitech MX Master 3S',
-    category: 'Computer Accessories',
-    store: 'Amazon',
-    currentPrice: 89.99,
-    previousPrice: 99.99,
-    change: -10.0,
-    tracking: false
-  },
-  {
-    id: 5,
-    name: 'Nintendo Switch OLED',
-    category: 'Gaming',
-    store: 'eBay',
-    currentPrice: 319.99,
-    previousPrice: 319.99,
-    change: 0,
-    tracking: true
-  }
-])
-
+const watches = ref([])
+const loading = ref(true)
+const saving = ref(false)
+const error = ref('')
+const formError = ref('')
 const searchQuery = ref('')
-const selectedStore = ref('')
+const selectedStatus = ref('all')
 const showModal = ref(false)
+const editingWatch = ref(null)
+const watchForm = ref(emptyWatchForm())
 
-const newProduct = ref({
-  name: '',
-  store: '',
-  currentPrice: 0,
-  category: ''
-})
-
-const filteredProducts = computed(() => {
-  return products.value.filter(product => {
-    const matchesSearch =
-      product.name
-        .toLowerCase()
-        .includes(searchQuery.value.toLowerCase())
-
-    const matchesStore =
-      !selectedStore.value ||
-      product.store === selectedStore.value
-
-    return matchesSearch && matchesStore
+const filteredWatches = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  return watches.value.filter(watch => {
+    const matchesQuery =
+      !query ||
+      watch.name.toLowerCase().includes(query) ||
+      watch.product_url.toLowerCase().includes(query)
+    const matchesStatus =
+      selectedStatus.value === 'all' ||
+      (selectedStatus.value === 'active' && watch.is_active) ||
+      (selectedStatus.value === 'paused' && !watch.is_active)
+    return matchesQuery && matchesStatus
   })
 })
 
-const trackedProducts = computed(() => {
-  return products.value.filter(
-    product => product.tracking
-  ).length
-})
+const activeWatches = computed(() =>
+  watches.value.filter(watch => watch.is_active).length,
+)
+const pausedWatches = computed(() => watches.value.length - activeWatches.value)
 
-const priceDrops = computed(() => {
-  return products.value.filter(
-    product => product.change < 0
-  ).length
-})
+onMounted(loadWatches)
 
-const activeAlerts = computed(() => {
-  return products.value.filter(
-    product => product.change < -5
-  ).length
-})
-
-function toggleTracking(product) {
-  product.tracking = !product.tracking
-}
-
-function viewProduct(product) {
-  console.log('Viewing product:', product)
-}
-
-function addProduct() {
-  const product = {
-    id: Date.now(),
-    name: newProduct.value.name,
-    category: newProduct.value.category || 'Other',
-    store: newProduct.value.store,
-    currentPrice: Number(newProduct.value.currentPrice),
-    previousPrice: Number(newProduct.value.currentPrice),
-    change: 0,
-    tracking: true
-  }
-
-  products.value.push(product)
-
-  newProduct.value = {
+function emptyWatchForm() {
+  return {
     name: '',
-    store: '',
-    currentPrice: 0,
-    category: ''
+    product_url: '',
+    target_price: '',
+    currency: 'USD',
+  }
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+}
+
+async function loadWatches() {
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await listProductWatches()
+    if (!Array.isArray(result)) {
+      throw new Error('The server returned an invalid product watch list.')
+    }
+    watches.value = result
+  } catch (requestError) {
+    error.value = errorMessage(requestError)
+  } finally {
+    loading.value = false
+  }
+}
+
+function formatTargetPrice(watch) {
+  return `${watch.currency} ${Number(watch.target_price).toFixed(2)}`
+}
+
+function openCreateDialog() {
+  editingWatch.value = null
+  watchForm.value = emptyWatchForm()
+  formError.value = ''
+  showModal.value = true
+}
+
+function openEditDialog(watch) {
+  editingWatch.value = watch
+  watchForm.value = {
+    name: watch.name,
+    product_url: watch.product_url,
+    target_price: String(watch.target_price),
+    currency: watch.currency,
+  }
+  formError.value = ''
+  showModal.value = true
+}
+
+function closeDialog() {
+  showModal.value = false
+  formError.value = ''
+}
+
+function replaceWatch(updatedWatch) {
+  watches.value = watches.value.map(watch =>
+    watch.id === updatedWatch.id ? updatedWatch : watch,
+  )
+}
+
+async function saveWatch() {
+  saving.value = true
+  formError.value = ''
+  const payload = {
+    name: watchForm.value.name.trim(),
+    product_url: watchForm.value.product_url.trim(),
+    target_price: Number(watchForm.value.target_price),
+    currency: watchForm.value.currency.trim().toUpperCase(),
   }
 
-  showModal.value = false
+  try {
+    if (editingWatch.value) {
+      const updatedWatch = await updateProductWatch(editingWatch.value.id, payload)
+      replaceWatch(updatedWatch)
+    } else {
+      watches.value.unshift(await createProductWatch(payload))
+    }
+    closeDialog()
+  } catch (requestError) {
+    formError.value = errorMessage(requestError)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleWatch(watch) {
+  error.value = ''
+  try {
+    replaceWatch(await setProductWatchActive(watch.id, !watch.is_active))
+  } catch (requestError) {
+    error.value = errorMessage(requestError)
+  }
+}
+
+async function removeWatch(watch) {
+  error.value = ''
+  try {
+    await deleteProductWatch(watch.id)
+    watches.value = watches.value.filter(item => item.id !== watch.id)
+  } catch (requestError) {
+    error.value = errorMessage(requestError)
+  }
 }
 </script>
 
@@ -422,7 +434,7 @@ function addProduct() {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 18px;
   margin-bottom: 24px;
 }
@@ -561,10 +573,13 @@ td {
   color: #111827;
 }
 
-.product-info small {
+.product-link {
   display: block;
-  margin-top: 3px;
-  color: #9ca3af;
+  max-width: 320px;
+  overflow: hidden;
+  color: #2563eb;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .change {
@@ -615,10 +630,41 @@ td {
   background: #f8fafc;
 }
 
+.delete-btn {
+  color: #b91c1c;
+}
+
+.delete-btn:hover {
+  background: #fef2f2;
+}
+
 .empty {
   text-align: center;
   padding: 40px;
   color: #9ca3af;
+}
+
+.loading-state {
+  padding: 32px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #6b7280;
+  text-align: center;
+}
+
+.error-message {
+  margin: 0 0 16px;
+  color: #b91c1c;
+}
+
+.error-message button {
+  margin-left: 8px;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .modal-overlay {
