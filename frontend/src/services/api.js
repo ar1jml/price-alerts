@@ -78,6 +78,61 @@ export async function uploadAvatar(file) {
   return currentUser.value
 }
 
+export async function listProductWatches() {
+  const response = await fetch(`${apiBaseUrl}/api/v1/watches`, {
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  return readResponse(response)
+}
+
+export async function createProductWatch(watch) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/watches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(watch),
+  })
+  return readResponse(response)
+}
+
+export async function updateProductWatch(watchId, changes) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/watches/${watchId}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(changes),
+  })
+  return readResponse(response)
+}
+
+export async function setProductWatchActive(watchId, isActive) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/watches/${watchId}/status`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ is_active: isActive }),
+  })
+  return readResponse(response)
+}
+
+export async function deleteProductWatch(watchId) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/watches/${watchId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  return readResponse(response)
+}
+
 export function getAvatarUrl(path) {
   return path ? new URL(path, apiBaseUrl).toString() : ''
 }
