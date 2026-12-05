@@ -52,6 +52,8 @@ def update_product_watch(
     changes = watch_data.model_dump(exclude_unset=True)
     if "product_url" in changes:
         changes["product_url"] = str(changes["product_url"])
+    if {"product_url", "target_price", "currency"} & changes.keys():
+        watch.target_reached = False
     for field, value in changes.items():
         setattr(watch, field, value)
     db.commit()

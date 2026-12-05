@@ -1,7 +1,9 @@
 from sqlalchemy.orm import Session
 
+from app.models.price_alert import PriceAlert
 from app.models.price_observation import PriceObservation
 from app.repositories import price_observation_repository, product_watch_repository
+from app.repositories.price_alert_repository import add_price_alert
 from app.services.ebay_price_provider import fetch_ebay_price
 
 
@@ -48,6 +50,21 @@ def check_product_price(
         source="ebay_us",
     )
     price_observation_repository.add_price_observation(db, observation)
+    target_reached = price.amount <= watch.target_price
+    if target_reached and not watch.target_reached:
+        add_price_alert(
+            db,
+            PriceAlert(
+                user_id=watch.user_id,
+                watch_id=watch.id,
+                product_name=watch.name,
+                product_url=watch.product_url,
+                price=price.amount,
+                target_price=watch.target_price,
+                currency=price.currency,
+            ),
+        )
+    watch.target_reached = target_reached
     db.commit()
     db.refresh(observation)
     return observation

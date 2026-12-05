@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.auth import get_db
+from app.api.price_alerts import router as price_alerts_router
 from app.api.price_checks import router as price_checks_router
 from app.api.product_watches import router as product_watches_router
 from app.core.security import create_access_token
@@ -51,6 +52,7 @@ def price_client(monkeypatch):
             yield db
 
     app = FastAPI()
+    app.include_router(price_alerts_router, prefix="/api/v1")
     app.include_router(product_watches_router, prefix="/api/v1")
     app.include_router(price_checks_router, prefix="/api/v1")
     app.dependency_overrides[get_db] = override_get_db
@@ -109,6 +111,82 @@ def test_price_check_records_and_returns_history(price_client, monkeypatch):
     )
     assert history.status_code == 200
     assert [entry["id"] for entry in history.json()] == [observation["id"]]
+
+
+def test_target_reached_creates_one_alert_until_price_recovers(
+    price_client,
+    monkeypatch,
+):
+    client, token, _ = price_client
+    watch = create_watch(client, token).json()
+    prices = iter(["65.50", "70.00", "85.00", "70.00"])
+    monkeypatch.setattr(
+        "app.services.price_check_service.fetch_ebay_price",
+        lambda _: EbayPrice(amount=Decimal(next(prices)), currency="USD"),
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for _ in range(4):
+        response = client.post(
+            f"/api/v1/watches/{watch['id']}/price-check",
+            headers=headers,
+        )
+        assert response.status_code == 201
+
+    alerts = client.get("/api/v1/alerts", headers=headers)
+    assert alerts.status_code == 200
+    assert len(alerts.json()) == 2
+    assert [alert["price"] for alert in alerts.json()] == ["70.00", "65.50"]
+    assert alerts.json()[0]["product_name"] == watch["name"]
+    assert alerts.json()[0]["target_price"] == watch["target_price"]
+    assert alerts.json()[0]["is_read"] is False
+
+
+def test_price_alerts_are_private_and_can_be_read_or_dismissed(price_client, monkeypatch):
+    client, owner_token, other_token = price_client
+    watch = create_watch(client, owner_token).json()
+    monkeypatch.setattr(
+        "app.services.price_check_service.fetch_ebay_price",
+        lambda _: EbayPrice(amount=Decimal("65.50"), currency="USD"),
+    )
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    other_headers = {"Authorization": f"Bearer {other_token}"}
+
+    assert client.post(
+        f"/api/v1/watches/{watch['id']}/price-check",
+        headers=owner_headers,
+    ).status_code == 201
+    alert = client.get("/api/v1/alerts", headers=owner_headers).json()[0]
+
+    assert client.get("/api/v1/alerts", headers=other_headers).json() == []
+    assert client.patch(
+        f"/api/v1/alerts/{alert['id']}",
+        headers=other_headers,
+        json={"is_read": True},
+    ).status_code == 404
+    assert client.delete(
+        f"/api/v1/alerts/{alert['id']}",
+        headers=other_headers,
+    ).status_code == 404
+
+    marked_read = client.patch(
+        f"/api/v1/alerts/{alert['id']}",
+        headers=owner_headers,
+        json={"is_read": True},
+    )
+    assert marked_read.status_code == 200
+    assert marked_read.json()["is_read"] is True
+    assert marked_read.json()["read_at"]
+
+    marked_all = client.patch("/api/v1/alerts/read-all", headers=owner_headers)
+    assert marked_all.status_code == 200
+    assert marked_all.json()[0]["is_read"] is True
+
+    assert client.delete(
+        f"/api/v1/alerts/{alert['id']}",
+        headers=owner_headers,
+    ).status_code == 204
+    assert client.get("/api/v1/alerts", headers=owner_headers).json() == []
 
 
 def test_price_check_and_history_are_private_to_watch_owner(
