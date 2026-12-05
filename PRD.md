@@ -36,7 +36,8 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | Show price history from the Products page | Implemented |
 | Dedicated price-history charts and analytics | Planned |
 | Process active watches in a scheduled worker | Worker implemented; recurring schedule configuration remains |
-| Notify users when a target is reached | Planned |
+| Create and manage in-app alerts when a price reaches its target | Implemented |
+| Send email or push notifications | Planned |
 
 ## 5. Functional requirements
 
@@ -56,7 +57,8 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 - Product watch data is private to the owning user. **Implemented.**
 - A signed-in user can manually check an eBay US listing and review saved observations through the API. **Implemented.**
 - The first price-check integration supports eBay US URLs; unsupported URLs receive a validation error.
-- Scheduled checks, user-facing price history, and notifications are planned.
+- A one-shot scheduled worker is implemented; recurring scheduling is configured by deployment.
+- Users can review saved price history in the Products page. Dedicated charts and external notifications remain planned.
 
 ### Price history and notifications
 
@@ -64,8 +66,9 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 - Users can review recorded observations through the API and a Products page history dialog. **Implemented.**
 - Dedicated price-history charts and analytics are planned.
 - A one-shot worker processes active watches; recurring scheduling is configured by the deployment. **Worker implemented.**
-- A notification is sent when a configured target condition is met.
-- A notification should identify the product, observed price, and observation time.
+- An in-app alert is created when a checked price reaches or falls below the configured target. Duplicate alerts are suppressed until the price rises above the target. **Implemented.**
+- Users can view, read, unread, and dismiss their own alerts. **Implemented.**
+- Email and push delivery remain planned.
 
 ## 6. Non-functional requirements
 
@@ -82,7 +85,7 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 2. Re-registering an existing email returns a conflict response.
 3. Correct credentials return an access token; incorrect credentials return `401`.
 4. A user can create a product watch with a URL and target price. **Implemented.**
-5. A target-price condition can trigger a user notification. **Planned.**
+5. A target-price condition can create a user in-app alert. **Implemented.**
 6. Users cannot access another user's watches. **Implemented.**
 
 ## 8. Success measures

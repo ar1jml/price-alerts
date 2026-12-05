@@ -123,7 +123,21 @@ GET /api/v1/watches/{watch_id}/price-history
 Authorization: Bearer <access_token>
 ```
 
-Manual checks and price history are available from the Products page. Notifications and a dedicated price-history chart page are not implemented yet. For an existing database, apply `backend/migrations/0004_create_price_observations.sql` after the earlier migrations.
+Manual checks and price history are available from the Products page. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Email and push notifications and a dedicated price-history chart page are not implemented yet.
+
+For an existing database, apply `backend/migrations/0004_create_price_observations.sql` and `backend/migrations/0005_create_price_alerts.sql` after the earlier migrations.
+
+The alerts API is authenticated:
+
+```http
+GET /api/v1/alerts
+PATCH /api/v1/alerts/{alert_id}
+Content-Type: application/json
+
+{"is_read": true}
+```
+
+`PATCH /api/v1/alerts/read-all` marks all of the signed-in user's alerts as read. `DELETE /api/v1/alerts/{alert_id}` dismisses one alert.
 
 ### Run scheduled price checks
 

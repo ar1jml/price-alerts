@@ -2,18 +2,19 @@
 
 ## 1. Current status
 
-The backend implements account registration and login, and the Vue/Vite registration and sign-in forms call those authentication endpoints. A successful sign-in stores the access token in browser local storage and navigates to the dashboard. The dashboard screens are still prototypes and do not load product data from the backend. Product tracking, scheduled price collection, price history, and notifications are planned components, not current services.
+The backend implements account management, user-owned product watches, eBay US price checks, saved price history, and in-app target-price alerts. The Products and Alerts views use the API. Other dashboard views remain prototypes. A one-shot worker checks active watches; recurring scheduling and email/push delivery are deployment or future work.
 
 ## 2. Current system
 
 ```mermaid
 flowchart LR
-    Browser["Vue 3 / Vite UI<br/>registration and sign-in"]
+    Browser["Vue 3 / Vite UI<br/>authentication, products and alerts"]
     Client["Swagger UI or API client"]
-    API["FastAPI<br/>/api/v1/auth"]
-    Schema["Pydantic auth schemas"]
-    Service["Authentication service"]
-    Security["Password hashing and JWT"]
+    API["FastAPI<br/>/api/v1"]
+    Schema["Pydantic schemas"]
+    Service["Auth, watch, price-check<br/>and alert services"]
+    Provider["eBay Browse API"]
+    Worker["One-shot price-check worker"]
     DBSession["SQLAlchemy session"]
     DB[("PostgreSQL")]
 
@@ -21,23 +22,25 @@ flowchart LR
     Client --> API
     API --> Schema
     API --> Service
-    Service --> Security
+    Service --> Provider
     Service --> DBSession
     DBSession --> DB
+    Worker --> Service
 ```
 
 ## 3. Backend responsibilities
 
-- `app/main.py` creates the FastAPI application, registers the authentication router under `/api/v1`, and creates ORM tables during application startup.
+- `app/main.py` creates the FastAPI application, registers API routers under `/api/v1`, and creates ORM tables during application startup.
 - `app/api/auth.py` maps HTTP requests to registration and login operations and translates expected failures into HTTP responses.
+- `app/api/product_watches.py`, `app/api/price_checks.py`, and `app/api/price_alerts.py` expose authenticated watch, price-check, history, and alert operations.
 - `app/schemas/auth.py` validates request data and defines response shapes.
-- `app/services/auth_service.py` performs user lookup, registration, and credential verification.
+- `app/services/` contains authentication, product-watch, eBay price-check, and alert business logic.
+- `app/repositories/` contains product-watch, price-observation, and price-alert persistence queries.
 - `app/core/security.py` hashes and verifies passwords and signs JWT access tokens.
 - `app/core/config.py` loads `backend/.env` without overriding environment variables already set by the process.
 - `app/db/session.py` reads `DATABASE_URL`, creates the SQLAlchemy engine, and provides request-scoped database sessions.
-- `app/models/user.py` defines the current `users` table.
-
-The `repositories/` and `utils/` directories are currently empty. Authentication service functions query the database directly.
+- `app/models/` defines users, product watches, price observations, and price alerts.
+- `app/tasks/run_price_checks.py` processes active watches once and records failures to the worker log.
 
 ## 4. Authentication request flow
 
@@ -56,11 +59,11 @@ The `repositories/` and `utils/` directories are currently empty. Authentication
 3. Invalid credentials produce a generic `401 Unauthorized`.
 4. Valid credentials produce a signed JWT with the user's ID as its subject and an expiry.
 
-The API issues access tokens, but there are not yet protected product endpoints or a shared current-user dependency.
+Protected product and alert endpoints use the shared current-user dependency.
 
 ## 5. Data model
 
-The current ORM model is `User`:
+The `User` model stores:
 
 | Field | Purpose |
 | --- | --- |
@@ -71,7 +74,7 @@ The current ORM model is `User`:
 | `avatar_url` | URL path for the user's uploaded profile photo |
 | `created_at` | Account creation time |
 
-Product, price observation, and alert models do not exist yet.
+Product watches belong to users, and price observations belong to watches. A price alert stores a snapshot of the product, observed price, target, currency, and read state so it remains useful if its watch is later deleted. A watch tracks whether its current target has already been reached, suppressing repeat alerts until a check observes a price above target.
 
 ## 6. Configuration and data safety
 
@@ -82,12 +85,4 @@ Product, price observation, and alert models do not exist yet.
 
 ## 7. Planned architecture extensions
 
-The product requirements anticipate:
-
-- Product and user-owned watch records.
-- Price observation history.
-- Scheduled price collection with retries and observable failures.
-- Notification delivery and user preferences.
-- Authorization checks ensuring users can access only their own data.
-
-The job scheduler, scraping/provider strategy, queue, and notification provider have not yet been selected or implemented. Do not treat them as available features.
+Remaining extensions include recurring job configuration, email/push delivery, notification preferences, and dedicated price-history charts. The current eBay integration supports eBay US only; alerts are in-app and require no external messaging provider.

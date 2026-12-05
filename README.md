@@ -21,11 +21,11 @@ Price Alerts is an early-stage price-tracking application. The goal is to help s
 - Backend user registration and login endpoints
 - Password hashing and JWT access-token creation
 - Vue registration/sign-in forms connected to the authentication API
-- User-owned product watch management and manual eBay US price checks with saved history
+- User-owned product watch management, manual eBay US price checks, saved history, and in-app target-price alerts
 - Vue 3/Vite dashboard interface prototype
 - PostgreSQL user model and backend tests
 
-The authentication UI sends registration and login requests to the backend and stores the access token after a successful login. Dashboard data is still prototype content. A one-shot price-check worker is available; its recurring schedule must be configured for the deployment. The dedicated Price History dashboard and notifications remain planned.
+The authentication UI sends registration and login requests to the backend and stores the access token after a successful login. The Products and Alerts views use backend data; other dashboard data is still prototype content. A one-shot price-check worker is available; its recurring schedule must be configured for the deployment. Email/push notification delivery and the dedicated Price History dashboard remain planned.
 
 ## Product direction
 
