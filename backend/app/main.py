@@ -7,16 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.auth import router as auth_router
+from app.api.price_checks import router as price_checks_router
 from app.api.product_watches import router as product_watches_router
 from app.db.base import Base
 from app.db.session import engine
-from app.models.product_watch import ProductWatch
-from app.models.user import User
 from app.services.avatar_storage import AVATAR_DIRECTORY, AVATAR_URL_PREFIX
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     Base.metadata.create_all(bind=engine)
     yield
 
@@ -45,6 +44,7 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(product_watches_router, prefix="/api/v1")
+app.include_router(price_checks_router, prefix="/api/v1")
 app.mount(
     AVATAR_URL_PREFIX,
     StaticFiles(directory=AVATAR_DIRECTORY, check_dir=False),
