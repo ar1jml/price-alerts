@@ -75,6 +75,7 @@
             <tr>
               <th>Product</th>
               <th>Product Link</th>
+              <th>Current Price</th>
               <th>Target Price</th>
               <th>Status</th>
               <th>Actions</th>
@@ -107,6 +108,16 @@
                 </a>
               </td>
 
+              <td>
+                <strong v-if="latestPrices[watch.id]">
+                  {{ formatObservedPrice(latestPrices[watch.id]) }}
+                </strong>
+                <span v-else aria-label="No price loaded">—</span>
+                <small v-if="latestPrices[watch.id]" class="last-checked">
+                  Checked {{ formatObservedAt(latestPrices[watch.id].observed_at) }}
+                </small>
+              </td>
+
               <td><strong>{{ formatTargetPrice(watch) }}</strong></td>
 
               <td>
@@ -124,7 +135,22 @@
                 <div class="actions">
                   <button
                     type="button"
-                    class="action-btn"
+                    class="action-btn check-price-btn"
+                    :disabled="checkingWatchId === watch.id"
+                    @click="checkPrice(watch)"
+                  >
+                    {{ checkingWatchId === watch.id ? 'Checking...' : 'Check Price' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn history-btn"
+                    @click="openPriceHistory(watch)"
+                  >
+                    History
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn edit-btn"
                     @click="openEditDialog(watch)"
                   >
                     Edit
@@ -148,7 +174,7 @@
             </tr>
 
             <tr v-if="!loading && !error && filteredWatches.length === 0">
-              <td colspan="5" class="empty">
+              <td colspan="6" class="empty">
                 {{ watches.length ? 'No watches match your filters.' : 'No product watches yet. Add one to get started.' }}
               </td>
             </tr>
@@ -239,14 +265,81 @@
         </form>
       </div>
     </div>
+
+    <div
+      v-if="showHistoryModal"
+      class="modal-overlay"
+      @click.self="closePriceHistory"
+    >
+      <div
+        class="modal history-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="price-history-title"
+      >
+        <div class="modal-header">
+          <div>
+            <h2 id="price-history-title">Price History</h2>
+            <p v-if="historyWatch">{{ historyWatch.name }}</p>
+          </div>
+          <button
+            type="button"
+            class="close-btn"
+            aria-label="Close price history"
+            @click="closePriceHistory"
+          >
+            ×
+          </button>
+        </div>
+
+        <p v-if="historyLoading" class="loading-state" role="status">
+          Loading price history...
+        </p>
+        <p v-if="historyError" class="error-message" role="alert">
+          {{ historyError }}
+        </p>
+        <div v-if="!historyLoading && !historyError" class="history-table-wrapper">
+          <table v-if="priceHistory.length">
+            <thead>
+              <tr>
+                <th>Observed</th>
+                <th>Listing</th>
+                <th>Price</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="observation in priceHistory" :key="observation.id">
+                <td>{{ formatObservedAt(observation.observed_at) }}</td>
+                <td>
+                  <a
+                    class="product-link"
+                    :href="observation.product_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {{ observation.product_url }}
+                  </a>
+                </td>
+                <td>{{ formatObservedPrice(observation) }}</td>
+                <td>{{ observation.source }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="empty">No price checks recorded yet.</p>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import {
+  checkProductWatchPrice,
   createProductWatch,
   deleteProductWatch,
+  listProductWatchPriceHistory,
   listProductWatches,
   setProductWatchActive,
   updateProductWatch,
@@ -262,6 +355,13 @@ const selectedStatus = ref('all')
 const showModal = ref(false)
 const editingWatch = ref(null)
 const watchForm = ref(emptyWatchForm())
+const checkingWatchId = ref(null)
+const latestPrices = ref({})
+const showHistoryModal = ref(false)
+const historyWatch = ref(null)
+const historyLoading = ref(false)
+const historyError = ref('')
+const priceHistory = ref([])
 
 const filteredWatches = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
@@ -318,6 +418,64 @@ function formatTargetPrice(watch) {
   return `${watch.currency} ${Number(watch.target_price).toFixed(2)}`
 }
 
+function formatObservedPrice(observation) {
+  return `${observation.currency} ${Number(observation.price).toFixed(2)}`
+}
+
+function formatObservedAt(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
+async function checkPrice(watch) {
+  checkingWatchId.value = watch.id
+  error.value = ''
+  try {
+    const observation = await checkProductWatchPrice(watch.id)
+    latestPrices.value = {
+      ...latestPrices.value,
+      [watch.id]: observation,
+    }
+  } catch (requestError) {
+    error.value = errorMessage(requestError)
+  } finally {
+    checkingWatchId.value = null
+  }
+}
+
+async function openPriceHistory(watch) {
+  historyWatch.value = watch
+  priceHistory.value = []
+  historyError.value = ''
+  historyLoading.value = true
+  showHistoryModal.value = true
+  try {
+    priceHistory.value = await listProductWatchPriceHistory(watch.id)
+    if (!Array.isArray(priceHistory.value)) {
+      throw new Error('The server returned invalid price history.')
+    }
+    if (priceHistory.value.length) {
+      latestPrices.value = {
+        ...latestPrices.value,
+        [watch.id]: priceHistory.value[0],
+      }
+    }
+  } catch (requestError) {
+    historyError.value = errorMessage(requestError)
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+function closePriceHistory() {
+  showHistoryModal.value = false
+  historyWatch.value = null
+  priceHistory.value = []
+  historyError.value = ''
+}
+
 function openCreateDialog() {
   editingWatch.value = null
   watchForm.value = emptyWatchForm()
@@ -360,8 +518,14 @@ async function saveWatch() {
 
   try {
     if (editingWatch.value) {
+      const previousProductUrl = editingWatch.value.product_url
       const updatedWatch = await updateProductWatch(editingWatch.value.id, payload)
       replaceWatch(updatedWatch)
+      if (updatedWatch.product_url !== previousProductUrl) {
+        const remainingPrices = { ...latestPrices.value }
+        delete remainingPrices[updatedWatch.id]
+        latestPrices.value = remainingPrices
+      }
     } else {
       watches.value.unshift(await createProductWatch(payload))
     }
@@ -582,6 +746,13 @@ td {
   white-space: nowrap;
 }
 
+.last-checked {
+  display: block;
+  margin-top: 4px;
+  color: #6b7280;
+  font-size: 11px;
+}
+
 .change {
   font-weight: 600;
 }
@@ -683,6 +854,32 @@ td {
   background: white;
   border-radius: 12px;
   padding: 24px;
+}
+
+.history-modal {
+  width: 720px;
+}
+
+.history-modal .modal-header {
+  align-items: flex-start;
+}
+
+.history-modal .modal-header h2 {
+  margin-bottom: 5px;
+}
+
+.history-modal .modal-header p {
+  margin: 0;
+  color: #6b7280;
+}
+
+.history-table-wrapper {
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.history-table-wrapper .empty {
+  margin: 0;
 }
 
 .modal-header {

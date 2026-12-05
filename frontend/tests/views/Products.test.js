@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('../../src/services/api', () => ({
+  checkProductWatchPrice: vi.fn(),
   createProductWatch: vi.fn(),
   deleteProductWatch: vi.fn(),
+  listProductWatchPriceHistory: vi.fn(),
   listProductWatches: vi.fn(),
   setProductWatchActive: vi.fn(),
   updateProductWatch: vi.fn(),
@@ -11,8 +13,10 @@ vi.mock('../../src/services/api', () => ({
 
 import Products from '../../src/views/Products.vue'
 import {
+  checkProductWatchPrice,
   createProductWatch,
   deleteProductWatch,
+  listProductWatchPriceHistory,
   listProductWatches,
   setProductWatchActive,
   updateProductWatch,
@@ -33,6 +37,24 @@ describe('Product watches', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     listProductWatches.mockResolvedValue([existingWatch])
+    checkProductWatchPrice.mockResolvedValue({
+      id: 4,
+      watch_id: 1,
+      product_url: existingWatch.product_url,
+      price: '65.50',
+      currency: 'USD',
+      source: 'ebay_us',
+      observed_at: '2026-01-02T03:04:00Z',
+    })
+    listProductWatchPriceHistory.mockResolvedValue([{
+      id: 4,
+      watch_id: 1,
+      product_url: existingWatch.product_url,
+      price: '65.50',
+      currency: 'USD',
+      source: 'ebay_us',
+      observed_at: '2026-01-02T03:04:00Z',
+    }])
     createProductWatch.mockImplementation(async watch => ({
       ...existingWatch,
       ...watch,
@@ -56,7 +78,7 @@ describe('Product watches', () => {
     await flushPromises()
 
     expect(wrapper.find('.table-wrapper').text()).toContain('Wireless Headphones')
-    expect(wrapper.find('.table-wrapper').text()).not.toContain('Current Price')
+    expect(wrapper.find('.table-wrapper').text()).toContain('—')
 
     await wrapper.find('.add-btn').trigger('click')
     await wrapper.find('#watch-name').setValue('Desk Lamp')
@@ -76,7 +98,7 @@ describe('Product watches', () => {
 
     const headphonesRow = wrapper.findAll('tbody tr')
       .find(row => row.text().includes('Wireless Headphones'))
-    const editButton = headphonesRow.find('.action-btn')
+    const editButton = headphonesRow.find('.edit-btn')
     await editButton.trigger('click')
     await wrapper.find('#watch-name').setValue('Updated Headphones')
     await wrapper.find('form').trigger('submit')
@@ -105,6 +127,27 @@ describe('Product watches', () => {
 
     expect(deleteProductWatch).toHaveBeenCalledWith(1)
     expect(wrapper.find('.table-wrapper').text()).toContain('No product watches yet')
+  })
+
+  it('checks a price and displays saved history', async () => {
+    const wrapper = mount(Products)
+    await flushPromises()
+    const row = wrapper.find('tbody tr')
+
+    await row.find('.check-price-btn').trigger('click')
+    await flushPromises()
+
+    expect(checkProductWatchPrice).toHaveBeenCalledWith(1)
+    expect(row.text()).toContain('USD 65.50')
+
+    await row.find('.history-btn').trigger('click')
+    await flushPromises()
+
+    expect(listProductWatchPriceHistory).toHaveBeenCalledWith(1)
+    const dialog = wrapper.find('[role="dialog"]')
+    expect(dialog.text()).toContain('USD 65.50')
+    expect(dialog.text()).toContain(existingWatch.product_url)
+    expect(dialog.text()).toContain('ebay_us')
   })
 
   it('shows loading errors and a retry action', async () => {

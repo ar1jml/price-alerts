@@ -133,6 +133,31 @@ export async function deleteProductWatch(watchId) {
   return readResponse(response)
 }
 
+export async function checkProductWatchPrice(watchId) {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/watches/${watchId}/price-check`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getAccessToken()}`,
+      },
+    },
+  )
+  return readResponse(response)
+}
+
+export async function listProductWatchPriceHistory(watchId) {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/watches/${watchId}/price-history`,
+    {
+      headers: {
+        Authorization: `Bearer ${getAccessToken()}`,
+      },
+    },
+  )
+  return readResponse(response)
+}
+
 export function getAvatarUrl(path) {
   return path ? new URL(path, apiBaseUrl).toString() : ''
 }
