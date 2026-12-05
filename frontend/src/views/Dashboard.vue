@@ -160,7 +160,7 @@
               :aria-label="hasUnreadAlerts ? 'Notifications with unread alerts' : 'Notifications'"
               aria-controls="notification-panel"
               :aria-expanded="notificationPanelOpen"
-              @click="notificationPanelOpen = !notificationPanelOpen"
+              @click="toggleNotificationPanel"
             >
               <svg
                 class="notification-icon"
@@ -196,12 +196,18 @@
                 </button>
               </header>
 
-              <div v-if="mockAlerts.length" class="notification-list">
+              <p v-if="notificationError" class="notification-error" role="alert">
+                {{ notificationError }}
+              </p>
+              <p v-else-if="notificationsLoading" class="notification-empty" role="status">
+                Loading notifications...
+              </p>
+              <div v-else-if="priceAlerts.length" class="notification-list">
                 <div
-                  v-for="alert in mockAlerts"
+                  v-for="alert in priceAlerts"
                   :key="alert.id"
                   class="notification-item"
-                  :class="{ 'notification-item-unread': !alert.read }"
+                  :class="{ 'notification-item-unread': !alert.is_read }"
                 >
                   <button
                     type="button"
@@ -209,21 +215,23 @@
                     @click="markNotificationRead(alert)"
                   >
                     <span
-                      class="notification-item-icon"
-                      :class="alert.type"
+                      class="notification-item-icon drop"
                       aria-hidden="true"
                     >
-                      {{ alert.type === 'drop' ? '↓' : '↑' }}
+                      ↓
                     </span>
                     <span class="notification-item-content">
                       <span class="notification-message">
-                        <strong>{{ alert.product }}</strong> at {{ alert.store }}:
-                        {{ alert.message }}
+                        <strong>{{ alert.product_name }}</strong> reached
+                        {{ formatPrice(alert.price, alert.currency) }}
+                        (target {{ formatPrice(alert.target_price, alert.currency) }})
                       </span>
-                      <span class="notification-time">{{ alert.time }}</span>
+                      <span class="notification-time">
+                        {{ formatAlertTime(alert.created_at) }}
+                      </span>
                     </span>
                     <span
-                      v-if="!alert.read"
+                      v-if="!alert.is_read"
                       class="notification-item-unread-dot"
                       aria-label="Unread"
                     ></span>
@@ -231,7 +239,7 @@
                   <button
                     type="button"
                     class="notification-dismiss"
-                    :aria-label="`Dismiss ${alert.product} notification`"
+                    :aria-label="`Dismiss ${alert.product_name} notification`"
                     title="Dismiss notification"
                     @click="dismissNotification(alert)"
                   >
@@ -283,7 +291,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { currentUser, getAvatarUrl, loadCurrentUser } from '../services/api'
-import { mockAlerts } from '../services/mockAlerts'
+import {
+  alerts as priceAlerts,
+  clearPriceAlerts,
+  dismissPriceAlert,
+  loadPriceAlerts,
+  setAllPriceAlertsRead,
+  setPriceAlertRead,
+} from '../services/alerts'
 
 const router = useRouter()
 
@@ -291,10 +306,12 @@ const searchQuery = ref('')
 const mobileMenuOpen = ref(false)
 const notificationPanelOpen = ref(false)
 const profileError = ref('')
+const notificationError = ref('')
+const notificationsLoading = ref(true)
 const userLabel = computed(() => {
   return currentUser.value?.first_name ?? profileError.value ?? 'Your profile'
 })
-const hasUnreadAlerts = computed(() => mockAlerts.value.some(alert => !alert.read))
+const hasUnreadAlerts = computed(() => priceAlerts.value.some(alert => !alert.is_read))
 const avatarUrl = computed(() => getAvatarUrl(currentUser.value?.avatar_url))
 const userInitials = computed(() => {
   const firstName = currentUser.value?.first_name?.trim() ?? ''
@@ -302,13 +319,20 @@ const userInitials = computed(() => {
 })
 
 onMounted(async () => {
-  try {
-    await loadCurrentUser()
-  } catch (error) {
-    profileError.value = error instanceof Error
-      ? error.message
-      : 'Unable to load your account.'
+  const results = await Promise.allSettled([
+    loadCurrentUser(),
+    loadPriceAlerts(),
+  ])
+  if (results[0].status === 'rejected') {
+    profileError.value = errorMessage(results[0].reason, 'Unable to load your account.')
   }
+  if (results[1].status === 'rejected') {
+    notificationError.value = errorMessage(
+      results[1].reason,
+      'Unable to load notifications.',
+    )
+  }
+  notificationsLoading.value = false
 })
 
 function logout() {
@@ -316,6 +340,7 @@ function logout() {
   notificationPanelOpen.value = false
   window.localStorage.removeItem('access_token')
   currentUser.value = null
+  clearPriceAlerts()
   router.push('/login')
 }
 
@@ -323,18 +348,57 @@ function closeNotificationPanel() {
   notificationPanelOpen.value = false
 }
 
-function markNotificationRead(alert) {
-  alert.read = true
+async function toggleNotificationPanel() {
+  notificationPanelOpen.value = !notificationPanelOpen.value
+  if (!notificationPanelOpen.value) return
+
+  notificationsLoading.value = true
+  notificationError.value = ''
+  try {
+    await loadPriceAlerts()
+  } catch (error) {
+    notificationError.value = errorMessage(error, 'Unable to load notifications.')
+  } finally {
+    notificationsLoading.value = false
+  }
 }
 
-function dismissNotification(alert) {
-  mockAlerts.value = mockAlerts.value.filter(item => item.id !== alert.id)
+async function markNotificationRead(alert) {
+  if (alert.is_read) return
+  await runNotificationAction(() => setPriceAlertRead(alert, true))
 }
 
-function markAllNotificationsRead() {
-  mockAlerts.value.forEach(alert => {
-    alert.read = true
-  })
+async function dismissNotification(alert) {
+  await runNotificationAction(() => dismissPriceAlert(alert))
+}
+
+async function markAllNotificationsRead() {
+  if (!hasUnreadAlerts.value) return
+  await runNotificationAction(setAllPriceAlertsRead)
+}
+
+async function runNotificationAction(action) {
+  notificationError.value = ''
+  try {
+    await action()
+  } catch (error) {
+    notificationError.value = errorMessage(error, 'Unable to update notifications.')
+  }
+}
+
+function formatPrice(price, currency) {
+  return `${currency} ${Number(price).toFixed(2)}`
+}
+
+function formatAlertTime(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
+function errorMessage(error, fallback) {
+  return error instanceof Error ? error.message : fallback
 }
 </script>
 
@@ -789,6 +853,13 @@ function markAllNotificationsRead() {
   padding: 24px 20px;
   color: #6b7280;
   font-size: 14px;
+}
+
+.notification-error {
+  margin: 0;
+  padding: 16px;
+  color: #b91c1c;
+  font-size: 13px;
 }
 
 .notification-view-all {

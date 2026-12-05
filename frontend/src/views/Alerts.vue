@@ -8,17 +8,23 @@
         <p>Stay updated when product prices change.</p>
       </div>
 
-      <button class="mark-all-btn" @click="markAllAsRead">
+      <button
+        class="mark-all-btn"
+        :disabled="!hasUnreadAlerts || isUpdating"
+        @click="markAllAsRead"
+      >
         Mark all as read
       </button>
     </div>
+
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
 
     <!-- Alert Summary -->
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-icon warning">!</div>
         <div>
-          <span>Active Alerts</span>
+          <span>Unread Alerts</span>
           <strong>{{ activeAlerts }}</strong>
         </div>
       </div>
@@ -26,16 +32,8 @@
       <div class="stat-card">
         <div class="stat-icon drop">↓</div>
         <div>
-          <span>Price Drops</span>
-          <strong>{{ priceDrops }}</strong>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-icon increase">↑</div>
-        <div>
-          <span>Price Increases</span>
-          <strong>{{ priceIncreases }}</strong>
+          <span>Target Reached</span>
+          <strong>{{ alerts.length }}</strong>
         </div>
       </div>
 
@@ -57,8 +55,6 @@
           <option value="all">All Alerts</option>
           <option value="unread">Unread</option>
           <option value="read">Read</option>
-          <option value="drop">Price Drops</option>
-          <option value="increase">Price Increases</option>
         </select>
       </div>
     </div>
@@ -76,7 +72,7 @@
         :key="alert.id"
         :class="[
           'alert-item',
-          { unread: !alert.read }
+          { unread: !alert.is_read }
         ]"
       >
 
@@ -84,64 +80,67 @@
         <div
           :class="[
             'alert-icon',
-            alert.type
+            'drop'
           ]"
         >
-          <span v-if="alert.type === 'drop'">↓</span>
-          <span v-else>↑</span>
+          <span aria-hidden="true">↓</span>
         </div>
 
         <!-- Alert Content -->
         <div class="alert-content">
 
           <div class="alert-title-row">
-            <h3>{{ alert.product }}</h3>
+            <h3>{{ alert.product_name }}</h3>
 
             <span
-              v-if="!alert.read"
+              v-if="!alert.is_read"
               class="unread-badge"
             >
               New
             </span>
           </div>
 
-          <p>{{ alert.message }}</p>
+          <p>
+            Price reached {{ formatPrice(alert.price, alert.currency) }},
+            at or below your target of
+            {{ formatPrice(alert.target_price, alert.currency) }}.
+          </p>
 
           <div class="alert-meta">
-            <span>{{ alert.store }}</span>
+            <a :href="alert.product_url" target="_blank" rel="noopener noreferrer">
+              View listing
+            </a>
             <span>•</span>
-            <span>{{ alert.time }}</span>
+            <span>{{ formatAlertTime(alert.created_at) }}</span>
           </div>
 
         </div>
 
         <!-- Price -->
         <div class="alert-price">
-          <strong>${{ alert.price.toFixed(2) }}</strong>
-
-          <span
-            :class="[
-              'percentage',
-              alert.type
-            ]"
-          >
-            {{ alert.type === 'drop' ? '-' : '+' }}{{ alert.percentage }}%
+          <strong>{{ formatPrice(alert.price, alert.currency) }}</strong>
+          <span class="target-price">
+            Target {{ formatPrice(alert.target_price, alert.currency) }}
           </span>
         </div>
 
         <!-- Action -->
         <button
           class="read-btn"
+          :disabled="updatingAlertIds.includes(alert.id)"
           @click="toggleRead(alert)"
         >
-          {{ alert.read ? 'Unread' : 'Mark read' }}
+          {{ alert.is_read ? 'Mark unread' : 'Mark read' }}
         </button>
 
       </div>
 
       <!-- Empty State -->
+      <p v-if="loading" class="empty-state" role="status">
+        Loading alerts...
+      </p>
       <div
-        v-if="filteredAlerts.length === 0"
+        v-else-if="filteredAlerts.length === 0"
         class="empty-state"
       >
         <div class="empty-icon">🔔</div>
@@ -155,55 +154,89 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { mockAlerts as alerts } from '../services/mockAlerts'
+import { ref, computed, onMounted } from 'vue'
+import {
+  alerts,
+  loadPriceAlerts,
+  setAllPriceAlertsRead,
+  setPriceAlertRead,
+} from '../services/alerts'
 
 const selectedFilter = ref('all')
+const loading = ref(true)
+const isUpdating = ref(false)
+const updatingAlertIds = ref([])
+const error = ref('')
+const hasUnreadAlerts = computed(() => alerts.value.some(alert => !alert.is_read))
+
+onMounted(async () => {
+  try {
+    await loadPriceAlerts()
+  } catch (requestError) {
+    error.value = errorMessage(requestError, 'Unable to load alerts.')
+  } finally {
+    loading.value = false
+  }
+})
 
 const filteredAlerts = computed(() => {
   if (selectedFilter.value === 'unread') {
-    return alerts.value.filter(alert => !alert.read)
+    return alerts.value.filter(alert => !alert.is_read)
   }
 
   if (selectedFilter.value === 'read') {
-    return alerts.value.filter(alert => alert.read)
-  }
-
-  if (selectedFilter.value === 'drop') {
-    return alerts.value.filter(alert => alert.type === 'drop')
-  }
-
-  if (selectedFilter.value === 'increase') {
-    return alerts.value.filter(alert => alert.type === 'increase')
+    return alerts.value.filter(alert => alert.is_read)
   }
 
   return alerts.value
 })
 
 const activeAlerts = computed(() => {
-  return alerts.value.filter(alert => !alert.read).length
-})
-
-const priceDrops = computed(() => {
-  return alerts.value.filter(alert => alert.type === 'drop').length
-})
-
-const priceIncreases = computed(() => {
-  return alerts.value.filter(alert => alert.type === 'increase').length
+  return alerts.value.filter(alert => !alert.is_read).length
 })
 
 const readAlerts = computed(() => {
-  return alerts.value.filter(alert => alert.read).length
+  return alerts.value.filter(alert => alert.is_read).length
 })
 
-function toggleRead(alert) {
-  alert.read = !alert.read
+async function toggleRead(alert) {
+  updatingAlertIds.value = [...updatingAlertIds.value, alert.id]
+  error.value = ''
+  try {
+    await setPriceAlertRead(alert, !alert.is_read)
+  } catch (requestError) {
+    error.value = errorMessage(requestError, 'Unable to update this alert.')
+  } finally {
+    updatingAlertIds.value = updatingAlertIds.value.filter(id => id !== alert.id)
+  }
 }
 
-function markAllAsRead() {
-  alerts.value.forEach(alert => {
-    alert.read = true
-  })
+async function markAllAsRead() {
+  if (!hasUnreadAlerts.value) return
+  isUpdating.value = true
+  error.value = ''
+  try {
+    await setAllPriceAlertsRead()
+  } catch (requestError) {
+    error.value = errorMessage(requestError, 'Unable to mark alerts as read.')
+  } finally {
+    isUpdating.value = false
+  }
+}
+
+function formatPrice(price, currency) {
+  return `${currency} ${Number(price).toFixed(2)}`
+}
+
+function formatAlertTime(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
+function errorMessage(requestError, fallback) {
+  return requestError instanceof Error ? requestError.message : fallback
 }
 </script>
 
@@ -248,11 +281,22 @@ function markAllAsRead() {
   background: #f9fafb;
 }
 
+.mark-all-btn:disabled,
+.read-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.error-message {
+  margin: 0 0 20px;
+  color: #b91c1c;
+}
+
 /* Stats */
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 18px;
   margin-bottom: 24px;
 }
@@ -461,17 +505,11 @@ function markAllAsRead() {
   font-size: 15px;
 }
 
-.percentage {
+.target-price {
+  display: block;
+  margin-top: 4px;
+  color: #6b7280;
   font-size: 12px;
-  font-weight: 600;
-}
-
-.percentage.drop {
-  color: #16a34a;
-}
-
-.percentage.increase {
-  color: #dc2626;
 }
 
 /* Button */

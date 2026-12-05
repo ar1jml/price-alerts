@@ -158,6 +158,47 @@ export async function listProductWatchPriceHistory(watchId) {
   return readResponse(response)
 }
 
+export async function listPriceAlerts() {
+  const response = await fetch(`${apiBaseUrl}/api/v1/alerts`, {
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  return readResponse(response)
+}
+
+export async function updatePriceAlertReadStatus(alertId, isRead) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/alerts/${alertId}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ is_read: isRead }),
+  })
+  return readResponse(response)
+}
+
+export async function markAllPriceAlertsRead() {
+  const response = await fetch(`${apiBaseUrl}/api/v1/alerts/read-all`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  return readResponse(response)
+}
+
+export async function deletePriceAlert(alertId) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/alerts/${alertId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+    },
+  })
+  return readResponse(response)
+}
+
 export function getAvatarUrl(path) {
   return path ? new URL(path, apiBaseUrl).toString() : ''
 }
