@@ -1,6 +1,6 @@
 # Price Alerts — Implementation Guide
 
-This guide covers the current local development setup. The backend authentication API exists; product monitoring and notification workflows are still planned.
+This guide covers the current local development setup. Product watch management and manual eBay US price checks are implemented; recurring scheduling and notifications still require additional setup or development.
 
 ## Prerequisites
 
@@ -31,6 +31,8 @@ Create `backend/.env` locally. Do not commit it. The configuration loader reads 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/price_alerts
 JWT_SECRET_KEY=<generate-a-unique-random-value>
+EBAY_CLIENT_ID=<eBay-production-app-client-id>
+EBAY_CLIENT_SECRET=<eBay-production-app-client-secret>
 ```
 
 Generate a JWT secret locally, then paste the generated output into `.env`:
@@ -40,6 +42,8 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 Replace the database URL placeholders with credentials for your local PostgreSQL instance. The database itself must exist before starting the API; the application creates its tables at startup.
+
+Create a production application in the eBay Developer Program and set its Client ID and Client Secret in `backend/.env`. The price-check API uses eBay US; never commit these credentials.
 
 For an existing database, apply the SQL files in `backend/migrations/` in order before starting the updated API. Local avatar files are stored under `backend/uploads/avatars/` and served by the API. This local filesystem storage is intended for development; use durable object storage when deploying, since local app files may not persist across deployments or instances.
 
@@ -101,6 +105,38 @@ Content-Type: multipart/form-data
 
 Send the image as the `file` form field. The response includes the updated user and its `avatar_url`.
 
+### Product watches and eBay price checks
+
+Signed-in users can create, edit, pause, resume, list, and delete their own product watches. Product watch URLs must be eBay US URLs for manual price checks.
+
+Request a price check:
+
+```http
+POST /api/v1/watches/{watch_id}/price-check
+Authorization: Bearer <access_token>
+```
+
+The response contains the observed price, currency, source, and observation time. Each successful check is saved to price history, which can be retrieved with:
+
+```http
+GET /api/v1/watches/{watch_id}/price-history
+Authorization: Bearer <access_token>
+```
+
+Manual checks and price history are available from the Products page. Notifications and a dedicated price-history chart page are not implemented yet. For an existing database, apply `backend/migrations/0004_create_price_observations.sql` after the earlier migrations.
+
+### Run scheduled price checks
+
+The worker processes active watches once, records successful prices, writes failures to `backend/logs/price-checks.log`, and exits with a non-zero status if any check fails. Failed watches are retried on the next scheduled run.
+
+Run one batch manually from the backend directory:
+
+```powershell
+python -m app.tasks.run_price_checks
+```
+
+For automatic checks, create a Windows Task Scheduler task that runs this command every 2 hours. Set the working directory to `backend` and configure the task not to start a second instance while one is already running. In deployment, schedule the same command with the platform's cron or job scheduler.
+
 ## 4. Run backend tests
 
 From the `backend` directory:
@@ -126,4 +162,5 @@ Vite prints the local frontend URL when it starts. The authentication form uses 
 - **`DATABASE_URL environment variable must be set`:** check that `backend/.env` exists and contains a valid `DATABASE_URL`.
 - **Database connection error:** make sure PostgreSQL is running, the database exists, and the URL credentials are correct.
 - **`JWT_SECRET_KEY environment variable must be set`:** check that `backend/.env` contains a non-empty `JWT_SECRET_KEY`, then restart the backend.
+- **eBay price checks return `503`:** check that `backend/.env` contains the production `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET`, then restart the backend.
 - **Do not commit `.env`:** it contains local credentials and must remain ignored by Git.

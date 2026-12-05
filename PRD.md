@@ -30,10 +30,12 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | Register an account | Implemented in the backend |
 | Log in and receive a JWT access token | Implemented in the backend |
 | Connect the Vue registration and login UI to the backend | Implemented |
-| Add and manage tracked products | Planned |
-| Set a target price per product | Planned |
-| Store and display price history | Planned |
-| Check product prices on a schedule | Planned |
+| Create, update, pause, resume, and delete user-owned product watches | Implemented |
+| Save target prices and validate watch ownership | Implemented |
+| Manually check an eBay US listing and persist observed prices | Implemented in the backend API |
+| Show price history from the Products page | Implemented |
+| Dedicated price-history charts and analytics | Planned |
+| Process active watches in a scheduled worker | Worker implemented; recurring schedule configuration remains |
 | Notify users when a target is reached | Planned |
 
 ## 5. Functional requirements
@@ -48,17 +50,20 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 - Invalid login attempts return a generic authentication error.
 - Successful login returns a signed, expiring access token.
 
-### Product tracking — planned
+### Product tracking
 
-- A signed-in user can add a supported product URL.
-- A user can set, update, pause, or remove a target price.
-- Product and alert data are private to the owning user.
-- Unsupported or invalid product URLs receive a clear validation error.
+- A signed-in user can add and manage a product watch with a URL and target price. **Implemented.**
+- Product watch data is private to the owning user. **Implemented.**
+- A signed-in user can manually check an eBay US listing and review saved observations through the API. **Implemented.**
+- The first price-check integration supports eBay US URLs; unsupported URLs receive a validation error.
+- Scheduled checks, user-facing price history, and notifications are planned.
 
-### Price history and notifications — planned
+### Price history and notifications
 
-- Price checks are recorded with their observation time.
-- Users can review changes for a tracked product.
+- Manual price checks are recorded with their observation time. **Implemented in the backend.**
+- Users can review recorded observations through the API and a Products page history dialog. **Implemented.**
+- Dedicated price-history charts and analytics are planned.
+- A one-shot worker processes active watches; recurring scheduling is configured by the deployment. **Worker implemented.**
 - A notification is sent when a configured target condition is met.
 - A notification should identify the product, observed price, and observation time.
 
@@ -76,9 +81,9 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 1. A user can register with a valid email and password.
 2. Re-registering an existing email returns a conflict response.
 3. Correct credentials return an access token; incorrect credentials return `401`.
-4. A user can create a product watch with a URL and target price. **Planned.**
+4. A user can create a product watch with a URL and target price. **Implemented.**
 5. A target-price condition can trigger a user notification. **Planned.**
-6. Users cannot access another user's watches or alerts. **Planned.**
+6. Users cannot access another user's watches. **Implemented.**
 
 ## 8. Success measures
 
