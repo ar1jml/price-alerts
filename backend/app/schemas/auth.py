@@ -28,6 +28,25 @@ class UserProfileUpdate(BaseModel):
     first_name: FirstName
 
 
+class NotificationPreferencesUpdate(BaseModel):
+    email_notifications_enabled: bool
+    browser_notifications_enabled: bool
+
+
+class NotificationPreferencesResponse(BaseModel):
+    email_notifications_enabled: bool
+    browser_notifications_enabled: bool
+    browser_push_supported: bool
+    vapid_public_key: str | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class PushSubscriptionRequest(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=2048)
+    keys: dict[str, str]
+
+
 class UserResponse(BaseModel):
     id: int
     first_name: str | None = None
