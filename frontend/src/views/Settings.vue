@@ -151,20 +151,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE us
 
         <div class="setting-row">
           <div>
-            <strong>Price Alerts</strong>
-            <span>Receive notifications when product prices change.</span>
-          </div>
-
-          <label class="switch">
-            <input v-model="notifications.priceAlerts" type="checkbox" />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-row">
-          <div>
             <strong>Email Notifications</strong>
-            <span>Receive important updates by email.</span>
+            <span>Receive target-price alerts by email.</span>
           </div>
 
           <label class="switch">
@@ -175,16 +163,31 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE us
 
         <div class="setting-row">
           <div>
-            <strong>Weekly Summary</strong>
-            <span>Receive a weekly summary of price activity.</span>
+            <strong>Browser Notifications</strong>
+            <span>Receive target-price alerts on this browser.</span>
           </div>
 
           <label class="switch">
-            <input v-model="notifications.weeklySummary" type="checkbox" />
+            <input
+              v-model="notifications.browser"
+              type="checkbox"
+              @change="updateBrowserNotifications"
+            />
             <span class="slider"></span>
           </label>
         </div>
+      </div>
 
+      <p v-if="notificationMessage" class="profile-message is-success">
+        {{ notificationMessage }}
+      </p>
+      <p v-if="notificationError" class="profile-message is-error" role="alert">
+        {{ notificationError }}
+      </p>
+      <div class="card-footer">
+        <button class="primary-btn" :disabled="isSavingNotifications" @click="saveNotifications">
+          {{ isSavingNotifications ? 'Saving...' : 'Save Notifications' }}
+        </button>
       </div>
     </section>
 
@@ -259,8 +262,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import {
   currentUser,
   getAvatarUrl,
+  loadNotificationPreferences,
   loadCurrentUser,
+  savePushSubscription,
+  deletePushSubscription,
   updateCurrentUserProfile,
+  updateNotificationPreferences,
   uploadAvatar,
 } from '../services/api'
 
@@ -282,10 +289,13 @@ const password = reactive({
 })
 
 const notifications = reactive({
-  priceAlerts: true,
   email: true,
-  weeklySummary: false
+  browser: true,
 })
+const notificationMessage = ref('')
+const notificationError = ref('')
+const isSavingNotifications = ref(false)
+let vapidPublicKey = ''
 
 const preferences = reactive({
   currency: 'USD',
@@ -301,6 +311,10 @@ onMounted(async () => {
   try {
     const user = await loadCurrentUser()
     firstName.value = user.first_name ?? ''
+    const preferences = await loadNotificationPreferences()
+    notifications.email = preferences.email_notifications_enabled
+    notifications.browser = preferences.browser_notifications_enabled
+    vapidPublicKey = preferences.vapid_public_key ?? ''
   } catch (error) {
     profileError.value = error instanceof Error
       ? error.message
@@ -391,6 +405,86 @@ function changePassword() {
 function savePreferences() {
   console.log('Preferences saved:', preferences)
   alert('Preferences saved successfully.')
+}
+
+async function saveNotifications() {
+  if (isSavingNotifications.value) return
+  isSavingNotifications.value = true
+  notificationError.value = ''
+  notificationMessage.value = ''
+  try {
+    await updateNotificationPreferences({
+      email_notifications_enabled: notifications.email,
+      browser_notifications_enabled: notifications.browser,
+    })
+    notificationMessage.value = 'Notification preferences saved.'
+  } catch (error) {
+    notificationError.value = error instanceof Error
+      ? error.message
+      : 'Unable to save notification preferences.'
+  } finally {
+    isSavingNotifications.value = false
+  }
+}
+
+async function updateBrowserNotifications() {
+  notificationError.value = ''
+  notificationMessage.value = ''
+  if (!notifications.browser) {
+    try {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      if (subscription) {
+        await deletePushSubscription(subscription.endpoint)
+        await subscription.unsubscribe()
+      }
+    } catch (error) {
+      notificationError.value = 'Unable to disable browser notifications.'
+    }
+    return
+  }
+
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    notifications.browser = false
+    notificationError.value = 'Browser push notifications are not supported here.'
+    return
+  }
+  if (!vapidPublicKey) {
+    notifications.browser = false
+    notificationError.value = 'Browser push is not configured on the server.'
+    return
+  }
+
+  try {
+    const permission = await Notification.requestPermission()
+    if (permission !== 'granted') {
+      notifications.browser = false
+      notificationError.value = 'Notification permission was not granted.'
+      return
+    }
+    const registration = await navigator.serviceWorker.ready
+    let subscription = await registration.pushManager.getSubscription()
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      })
+    }
+    await savePushSubscription(subscription.toJSON())
+    notificationMessage.value = 'Browser notifications enabled.'
+  } catch (error) {
+    notifications.browser = false
+    notificationError.value = error instanceof Error
+      ? error.message
+      : 'Unable to enable browser notifications.'
+  }
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64)
+  return Uint8Array.from([...raw].map(character => character.charCodeAt(0)))
 }
 
 function deactivateAccount() {
