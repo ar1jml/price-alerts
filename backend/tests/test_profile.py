@@ -142,3 +142,29 @@ def test_push_subscription_can_be_saved(profile_client):
     )
 
     assert response.status_code == 204
+
+
+def test_password_reset_request_is_generic(profile_client):
+    client, _ = profile_client
+
+    response = client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "unknown@example.com"},
+    )
+
+    assert response.status_code == 200
+    assert "If an account exists" in response.json()["message"]
+
+
+def test_password_reset_confirm_rejects_invalid_token(profile_client):
+    client, _ = profile_client
+
+    response = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "token": "a" * 48,
+            "new_password": "a-new-local-password",
+        },
+    )
+
+    assert response.status_code == 400
