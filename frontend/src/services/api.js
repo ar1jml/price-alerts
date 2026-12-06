@@ -87,6 +87,57 @@ export async function listProductWatches() {
   return readResponse(response)
 }
 
+export async function loadNotificationPreferences() {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/auth/me/notification-preferences`,
+    {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    },
+  )
+  return readResponse(response)
+}
+
+export async function updateNotificationPreferences(preferences) {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/auth/me/notification-preferences`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${getAccessToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(preferences),
+    },
+  )
+  return readResponse(response)
+}
+
+export async function savePushSubscription(subscription) {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/auth/me/push-subscription`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${getAccessToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(subscription),
+    },
+  )
+  return readResponse(response)
+}
+
+export async function deletePushSubscription(endpoint) {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/auth/me/push-subscription?endpoint=${encodeURIComponent(endpoint)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    },
+  )
+  return readResponse(response)
+}
+
 export async function createProductWatch(watch) {
   const response = await fetch(`${apiBaseUrl}/api/v1/watches`, {
     method: 'POST',
