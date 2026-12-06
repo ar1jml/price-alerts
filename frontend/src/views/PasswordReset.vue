@@ -52,6 +52,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { API_BASE_URL } from '../config'
 
 const route = useRoute()
 const token = computed(() => {
@@ -63,9 +64,6 @@ const confirmPassword = ref('')
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
-).replace(/\/$/, '')
 
 async function submitReset() {
   errorMessage.value = ''
@@ -82,7 +80,7 @@ async function submitReset() {
   isSubmitting.value = true
   try {
     const response = await fetch(
-      `${apiBaseUrl}/api/v1/auth/password-reset/confirm`,
+      `${API_BASE_URL}/api/v1/auth/password-reset/confirm`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
