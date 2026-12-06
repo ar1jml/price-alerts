@@ -47,6 +47,19 @@ class PushSubscriptionRequest(BaseModel):
     keys: dict[str, str]
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordResetResponse(BaseModel):
+    message: str
+
+
 class UserResponse(BaseModel):
     id: int
     first_name: str | None = None
