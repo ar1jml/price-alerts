@@ -5,6 +5,8 @@ from app.models.price_observation import PriceObservation
 from app.repositories import price_observation_repository, product_watch_repository
 from app.repositories.price_alert_repository import add_price_alert
 from app.services.ebay_price_provider import fetch_ebay_price
+from app.models.user import User
+from app.services.notification_service import send_target_price_notifications
 
 
 class ProductWatchNotFoundError(Exception):
@@ -51,22 +53,26 @@ def check_product_price(
     )
     price_observation_repository.add_price_observation(db, observation)
     target_reached = price.amount <= watch.target_price
+    alert = None
     if target_reached and not watch.target_reached:
-        add_price_alert(
-            db,
-            PriceAlert(
-                user_id=watch.user_id,
-                watch_id=watch.id,
-                product_name=watch.name,
-                product_url=watch.product_url,
-                price=price.amount,
-                target_price=watch.target_price,
-                currency=price.currency,
-            ),
+        alert = PriceAlert(
+            user_id=watch.user_id,
+            watch_id=watch.id,
+            product_name=watch.name,
+            product_url=watch.product_url,
+            price=price.amount,
+            target_price=watch.target_price,
+            currency=price.currency,
         )
+        add_price_alert(db, alert)
     watch.target_reached = target_reached
     db.commit()
     db.refresh(observation)
+    if alert is not None:
+        db.refresh(alert)
+        user = db.get(User, watch.user_id)
+        if user is not None:
+            send_target_price_notifications(db, user, alert)
     return observation
 
 
