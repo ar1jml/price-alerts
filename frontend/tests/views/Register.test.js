@@ -47,4 +47,28 @@ describe('Register.vue', () => {
       password: 'a-local-test-password',
     })
   })
+
+  it('requests a password reset using the sign-in email', async () => {
+    mockRoute.query = { mode: 'signin' }
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        message: 'If an account exists for that email, a password reset link has been sent.',
+      }),
+    })
+    const wrapper = mount(Register)
+
+    await wrapper.find('#signin-email').setValue('shopper@example.com')
+    await wrapper.find('.forgot-password').trigger('click')
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:8000/api/v1/auth/password-reset/request',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ email: 'shopper@example.com' }),
+      }),
+    )
+  })
 })
