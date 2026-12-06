@@ -27,15 +27,12 @@ def _send_password_reset_email(user: User, token: str) -> None:
     if not smtp_host:
         return
 
-    frontend_url = os.getenv(
-        "FRONTEND_URL",
-        "http://127.0.0.1:5173",
-    ).rstrip("/")
+    frontend_url = os.environ["FRONTEND_URL"].rstrip("/")
     reset_url = f"{frontend_url}/reset-password?token={token}"
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_port = int(os.environ["SMTP_PORT"])
     smtp_username = os.getenv("SMTP_USERNAME")
     smtp_password = os.getenv("SMTP_PASSWORD")
-    smtp_from = os.getenv("SMTP_FROM", smtp_username or "price-alerts@localhost")
+    smtp_from = os.environ["SMTP_FROM"]
 
     message = EmailMessage()
     message["Subject"] = "Reset your PriceTrack password"
@@ -52,7 +49,7 @@ def _send_password_reset_email(user: User, token: str) -> None:
         context = ssl.create_default_context()
         with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as smtp:
             smtp.ehlo()
-            if os.getenv("SMTP_USE_TLS", "true").lower() == "true":
+            if os.environ["SMTP_USE_TLS"].lower() == "true":
                 smtp.starttls(context=context)
             if smtp_username:
                 smtp.login(smtp_username, smtp_password or "")
