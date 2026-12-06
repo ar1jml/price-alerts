@@ -26,7 +26,7 @@ async def run_recurring_price_checks(interval_seconds: int) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     Base.metadata.create_all(bind=engine)
-    interval_seconds = int(os.getenv("PRICE_CHECK_INTERVAL_SECONDS", "7200"))
+    interval_seconds = int(os.environ["PRICE_CHECK_INTERVAL_SECONDS"])
     scheduler_task = asyncio.create_task(
         run_recurring_price_checks(max(interval_seconds, 60))
     )
@@ -45,10 +45,7 @@ app = FastAPI(
 
 frontend_origins = [
     origin.strip()
-    for origin in os.getenv(
-        "FRONTEND_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
-    ).split(",")
+    for origin in os.environ["FRONTEND_ORIGINS"].split(",")
     if origin.strip()
 ]
 
