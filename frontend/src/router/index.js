@@ -9,6 +9,7 @@ import Alerts from '../views/Alerts.vue'
 import Stores from '../views/Stores.vue'
 import PriceHistory from '../views/PriceHistory.vue'
 import Settings from '../views/Settings.vue'
+import PasswordReset from '../views/PasswordReset.vue'
 const routes = [
   {
     path: '/',
@@ -25,6 +26,11 @@ const routes = [
     path: '/register',
     name: 'Register',
     component: Register
+  },
+  {
+    path: '/reset-password',
+    name: 'PasswordReset',
+    component: PasswordReset
   },
 
   // Dashboard Layout
