@@ -38,6 +38,12 @@ describe('Settings avatar upload', () => {
     }
     fetch
       .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({
+        email_notifications_enabled: true,
+        browser_notifications_enabled: true,
+        browser_push_supported: false,
+        vapid_public_key: null,
+      }))
       .mockResolvedValueOnce(jsonResponse(updatedProfile))
 
     const wrapper = mount(Settings)
@@ -53,8 +59,10 @@ describe('Settings avatar upload', () => {
     await wrapper.find('.card-footer .primary-btn').trigger('click')
     await flushPromises()
 
-    expect(fetch).toHaveBeenCalledTimes(2)
-    const [url, options] = fetch.mock.calls[1]
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const [url, options] = fetch.mock.calls.find(
+      ([requestUrl]) => requestUrl.endsWith('/auth/me/avatar'),
+    )
     expect(url).toBe('http://127.0.0.1:8000/api/v1/auth/me/avatar')
     expect(options.method).toBe('PUT')
     expect(options.headers.Authorization).toBe('Bearer test-token')
@@ -75,6 +83,12 @@ describe('Settings avatar upload', () => {
     const updatedProfile = { ...profile, first_name: 'Arafat' }
     fetch
       .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({
+        email_notifications_enabled: true,
+        browser_notifications_enabled: true,
+        browser_push_supported: false,
+        vapid_public_key: null,
+      }))
       .mockResolvedValueOnce(jsonResponse(updatedProfile))
 
     const wrapper = mount(Settings)
@@ -83,7 +97,10 @@ describe('Settings avatar upload', () => {
     await wrapper.find('.card-footer .secondary-btn').trigger('click')
     await flushPromises()
 
-    const [url, options] = fetch.mock.calls[1]
+    const [url, options] = fetch.mock.calls.find(
+      ([requestUrl, requestOptions]) =>
+        requestUrl.endsWith('/auth/me') && requestOptions?.method === 'PATCH',
+    )
     expect(url).toBe('http://127.0.0.1:8000/api/v1/auth/me')
     expect(options.method).toBe('PATCH')
     expect(JSON.parse(options.body)).toEqual({ first_name: 'Arafat' })
