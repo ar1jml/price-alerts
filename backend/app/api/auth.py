@@ -1,4 +1,5 @@
 import logging
+import os
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -8,8 +9,12 @@ from sqlalchemy.orm import Session
 from app.core.security import create_access_token, decode_access_token
 from app.db.session import get_db
 from app.models.user import User
+from app.models.push_subscription import PushSubscription
 from app.schemas.auth import (
     LoginRequest,
+    NotificationPreferencesResponse,
+    NotificationPreferencesUpdate,
+    PushSubscriptionRequest,
     TokenResponse,
     UserCreate,
     UserProfileUpdate,
@@ -109,6 +114,79 @@ def update_current_user(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.get("/me/notification-preferences", response_model=NotificationPreferencesResponse)
+def get_notification_preferences(
+    current_user: User = Depends(get_current_user),
+) -> NotificationPreferencesResponse:
+    vapid_public_key = os.getenv("VAPID_PUBLIC_KEY")
+    return NotificationPreferencesResponse(
+        email_notifications_enabled=current_user.email_notifications_enabled,
+        browser_notifications_enabled=current_user.browser_notifications_enabled,
+        browser_push_supported=bool(vapid_public_key),
+        vapid_public_key=vapid_public_key,
+    )
+
+
+@router.patch("/me/notification-preferences", response_model=NotificationPreferencesResponse)
+def update_notification_preferences(
+    preferences: NotificationPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> NotificationPreferencesResponse:
+    current_user.email_notifications_enabled = preferences.email_notifications_enabled
+    current_user.browser_notifications_enabled = preferences.browser_notifications_enabled
+    db.commit()
+    db.refresh(current_user)
+    vapid_public_key = os.getenv("VAPID_PUBLIC_KEY")
+    return NotificationPreferencesResponse(
+        email_notifications_enabled=current_user.email_notifications_enabled,
+        browser_notifications_enabled=current_user.browser_notifications_enabled,
+        browser_push_supported=bool(vapid_public_key),
+        vapid_public_key=vapid_public_key,
+    )
+
+
+@router.put("/me/push-subscription", status_code=status.HTTP_204_NO_CONTENT)
+def save_push_subscription(
+    subscription: PushSubscriptionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    p256dh = subscription.keys.get("p256dh")
+    auth_key = subscription.keys.get("auth")
+    if not p256dh or not auth_key:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid push subscription")
+
+    existing = db.query(PushSubscription).filter_by(
+        user_id=current_user.id,
+        endpoint=subscription.endpoint,
+    ).first()
+    if existing is None:
+        db.add(PushSubscription(
+            user_id=current_user.id,
+            endpoint=subscription.endpoint,
+            p256dh=p256dh,
+            auth=auth_key,
+        ))
+    else:
+        existing.p256dh = p256dh
+        existing.auth = auth_key
+    db.commit()
+
+
+@router.delete("/me/push-subscription", status_code=status.HTTP_204_NO_CONTENT)
+def delete_push_subscription(
+    endpoint: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    db.query(PushSubscription).filter_by(
+        user_id=current_user.id,
+        endpoint=endpoint,
+    ).delete(synchronize_session=False)
+    db.commit()
 
 
 @router.put("/me/avatar", response_model=UserResponse)
