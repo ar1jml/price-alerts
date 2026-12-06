@@ -1,8 +1,5 @@
 import { ref } from 'vue'
-
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
-).replace(/\/$/, '')
+import { API_BASE_URL } from '../config'
 
 export const currentUser = ref(null)
 
@@ -41,7 +38,7 @@ function getAccessToken() {
 }
 
 export async function loadCurrentUser() {
-  const response = await fetch(`${apiBaseUrl}/api/v1/auth/me`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
     },
@@ -51,7 +48,7 @@ export async function loadCurrentUser() {
 }
 
 export async function updateCurrentUserProfile(firstName) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/auth/me`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -67,7 +64,7 @@ export async function uploadAvatar(file) {
   const formData = new FormData()
   formData.append('file', file)
 
-  const response = await fetch(`${apiBaseUrl}/api/v1/auth/me/avatar`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/me/avatar`, {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -79,7 +76,7 @@ export async function uploadAvatar(file) {
 }
 
 export async function listProductWatches() {
-  const response = await fetch(`${apiBaseUrl}/api/v1/watches`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/watches`, {
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
     },
@@ -89,7 +86,7 @@ export async function listProductWatches() {
 
 export async function loadNotificationPreferences() {
   const response = await fetch(
-    `${apiBaseUrl}/api/v1/auth/me/notification-preferences`,
+    `${API_BASE_URL}/api/v1/auth/me/notification-preferences`,
     {
       headers: { Authorization: `Bearer ${getAccessToken()}` },
     },
@@ -99,7 +96,7 @@ export async function loadNotificationPreferences() {
 
 export async function updateNotificationPreferences(preferences) {
   const response = await fetch(
-    `${apiBaseUrl}/api/v1/auth/me/notification-preferences`,
+    `${API_BASE_URL}/api/v1/auth/me/notification-preferences`,
     {
       method: 'PATCH',
       headers: {
@@ -114,7 +111,7 @@ export async function updateNotificationPreferences(preferences) {
 
 export async function savePushSubscription(subscription) {
   const response = await fetch(
-    `${apiBaseUrl}/api/v1/auth/me/push-subscription`,
+    `${API_BASE_URL}/api/v1/auth/me/push-subscription`,
     {
       method: 'PUT',
       headers: {
@@ -129,7 +126,7 @@ export async function savePushSubscription(subscription) {
 
 export async function deletePushSubscription(endpoint) {
   const response = await fetch(
-    `${apiBaseUrl}/api/v1/auth/me/push-subscription?endpoint=${encodeURIComponent(endpoint)}`,
+    `${API_BASE_URL}/api/v1/auth/me/push-subscription?endpoint=${encodeURIComponent(endpoint)}`,
     {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${getAccessToken()}` },
@@ -139,7 +136,7 @@ export async function deletePushSubscription(endpoint) {
 }
 
 export async function createProductWatch(watch) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/watches`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/watches`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -151,7 +148,7 @@ export async function createProductWatch(watch) {
 }
 
 export async function updateProductWatch(watchId, changes) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/watches/${watchId}`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/watches/${watchId}`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -163,7 +160,7 @@ export async function updateProductWatch(watchId, changes) {
 }
 
 export async function setProductWatchActive(watchId, isActive) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/watches/${watchId}/status`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/watches/${watchId}/status`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -175,7 +172,7 @@ export async function setProductWatchActive(watchId, isActive) {
 }
 
 export async function deleteProductWatch(watchId) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/watches/${watchId}`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/watches/${watchId}`, {
     method: 'DELETE',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -186,7 +183,7 @@ export async function deleteProductWatch(watchId) {
 
 export async function checkProductWatchPrice(watchId) {
   const response = await fetch(
-    `${apiBaseUrl}/api/v1/watches/${watchId}/price-check`,
+    `${API_BASE_URL}/api/v1/watches/${watchId}/price-check`,
     {
       method: 'POST',
       headers: {
@@ -199,7 +196,7 @@ export async function checkProductWatchPrice(watchId) {
 
 export async function listProductWatchPriceHistory(watchId) {
   const response = await fetch(
-    `${apiBaseUrl}/api/v1/watches/${watchId}/price-history`,
+    `${API_BASE_URL}/api/v1/watches/${watchId}/price-history`,
     {
       headers: {
         Authorization: `Bearer ${getAccessToken()}`,
@@ -210,7 +207,7 @@ export async function listProductWatchPriceHistory(watchId) {
 }
 
 export async function listPriceAlerts() {
-  const response = await fetch(`${apiBaseUrl}/api/v1/alerts`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/alerts`, {
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
     },
@@ -219,7 +216,7 @@ export async function listPriceAlerts() {
 }
 
 export async function updatePriceAlertReadStatus(alertId, isRead) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/alerts/${alertId}`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/alerts/${alertId}`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -231,7 +228,7 @@ export async function updatePriceAlertReadStatus(alertId, isRead) {
 }
 
 export async function markAllPriceAlertsRead() {
-  const response = await fetch(`${apiBaseUrl}/api/v1/alerts/read-all`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/alerts/read-all`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -241,7 +238,7 @@ export async function markAllPriceAlertsRead() {
 }
 
 export async function deletePriceAlert(alertId) {
-  const response = await fetch(`${apiBaseUrl}/api/v1/alerts/${alertId}`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/alerts/${alertId}`, {
     method: 'DELETE',
     headers: {
       Authorization: `Bearer ${getAccessToken()}`,
@@ -251,5 +248,5 @@ export async function deletePriceAlert(alertId) {
 }
 
 export function getAvatarUrl(path) {
-  return path ? new URL(path, apiBaseUrl).toString() : ''
+  return path ? new URL(path, API_BASE_URL).toString() : ''
 }
