@@ -14,6 +14,9 @@ from app.schemas.auth import (
     LoginRequest,
     NotificationPreferencesResponse,
     NotificationPreferencesUpdate,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetResponse,
     PushSubscriptionRequest,
     TokenResponse,
     UserCreate,
@@ -27,7 +30,12 @@ from app.services.avatar_storage import (
     delete_avatar,
     save_avatar,
 )
-from app.services.auth_service import authenticate_user, register_user
+from app.services.auth_service import (
+    authenticate_user,
+    confirm_password_reset,
+    register_user,
+    request_password_reset,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -95,6 +103,36 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
         )
 
     return TokenResponse(access_token=create_access_token(str(user.id)))
+
+
+@router.post(
+    "/password-reset/request",
+    response_model=PasswordResetResponse,
+)
+def password_reset_request(
+    reset_request: PasswordResetRequest,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    request_password_reset(db, reset_request)
+    return PasswordResetResponse(
+        message="If an account exists for that email, a password reset link has been sent."
+    )
+
+
+@router.post(
+    "/password-reset/confirm",
+    response_model=PasswordResetResponse,
+)
+def password_reset_confirm(
+    reset_confirm: PasswordResetConfirm,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    if not confirm_password_reset(db, reset_confirm):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This password reset link is invalid or has expired.",
+        )
+    return PasswordResetResponse(message="Password reset successfully.")
 
 
 @router.get("/me", response_model=UserResponse)
