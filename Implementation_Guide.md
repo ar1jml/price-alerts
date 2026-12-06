@@ -43,6 +43,7 @@ SMTP_USE_TLS=true
 VAPID_PUBLIC_KEY=<base64url-vapid-public-key>
 VAPID_PRIVATE_KEY=<base64url-vapid-private-key>
 VAPID_SUBJECT=mailto:admin@example.com
+FRONTEND_URL=http://127.0.0.1:5173
 ```
 
 Generate a JWT secret locally, then paste the generated output into `.env`:
@@ -101,6 +102,24 @@ Content-Type: application/json
 
 Successful login returns an `access_token` and `token_type`. The frontend registration and sign-in forms use these endpoints; after registration, the form flips to sign in.
 
+Password recovery is available from the sign-in form:
+
+```http
+POST /api/v1/auth/password-reset/request
+Content-Type: application/json
+
+{"email":"shopper@example.com"}
+```
+
+The request endpoint always returns a generic success response. If the account exists and SMTP is configured, it receives a one-time reset link that expires after 30 minutes.
+
+```http
+POST /api/v1/auth/password-reset/confirm
+Content-Type: application/json
+
+{"token":"<reset-token>","new_password":"a-new-local-password"}
+```
+
 The registration form collects a first name. Existing users can add or update theirs in Settings; the authenticated profile endpoint returns the saved name.
 
 Update the signed-in user's first name with `PATCH /api/v1/auth/me` and a JSON body such as `{"first_name":"Arafat"}`.
@@ -133,7 +152,7 @@ GET /api/v1/watches/{watch_id}/price-history
 Authorization: Bearer <access_token>
 ```
 
-Manual checks and price history are available from the Products page. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Email and push notifications and a dedicated price-history chart page are not implemented yet.
+Manual checks and price history are available from the Products page. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Configured email and browser push notifications are delivered for target-price alerts. A dedicated price-history chart page remains planned.
 
 For an existing database, apply the SQL files in `backend/migrations/` in numeric order after the earlier migrations. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`.
 
