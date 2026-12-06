@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { API_BASE_URL } from '../config'
 
 const router = useRouter()
 const route = useRoute()
@@ -12,7 +13,6 @@ const showPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 function toggleMode() {
   if (isSubmitting.value) return
@@ -39,7 +39,7 @@ async function submitForm() {
 
   try {
     const response = await fetch(
-      `${apiBaseUrl}/api/v1/auth/${isSignIn.value ? 'login' : 'register'}`,
+      `${API_BASE_URL}/api/v1/auth/${isSignIn.value ? 'login' : 'register'}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -90,7 +90,7 @@ async function requestPasswordReset() {
   successMessage.value = ''
   try {
     const response = await fetch(
-      `${apiBaseUrl}/api/v1/auth/password-reset/request`,
+      `${API_BASE_URL}/api/v1/auth/password-reset/request`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
