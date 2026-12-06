@@ -10,13 +10,16 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from app.core.config import load_environment
 
-EBAY_API_BASE_URL = "https://api.ebay.com"
-EBAY_MARKETPLACE_ID = "EBAY_US"
-EBAY_SCOPE = "https://api.ebay.com/oauth/api_scope"
-REQUEST_TIMEOUT_SECONDS = 10
+load_environment()
+
 MAX_RESPONSE_BYTES = 1_000_000
 LEGACY_ITEM_ID_PATTERN = re.compile(r"^\d{9,14}$")
+EBAY_API_BASE_URL = os.environ["EBAY_API_BASE_URL"]
+EBAY_MARKETPLACE_ID = os.environ["EBAY_MARKETPLACE_ID"]
+EBAY_SCOPE = os.environ["EBAY_SCOPE"]
+REQUEST_TIMEOUT_SECONDS = int(os.environ["EBAY_REQUEST_TIMEOUT_SECONDS"])
 
 
 class EbayPriceProviderError(Exception):
