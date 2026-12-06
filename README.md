@@ -52,6 +52,7 @@ The intended user journey is:
 See the [Implementation Guide](./Implementation_Guide.md) for environment setup, backend and frontend commands, and API examples.
 
 The backend requires a local `backend/.env` file containing `DATABASE_URL` and `JWT_SECRET_KEY`. Keep that file private; it is ignored by Git.
+The frontend requires `frontend/.env`; copy `frontend/.env.example` and set `VITE_API_BASE_URL`. Keep environment-specific values out of source code.
 
 ## Documentation
 
