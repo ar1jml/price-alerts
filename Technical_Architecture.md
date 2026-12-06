@@ -2,7 +2,7 @@
 
 ## 1. Current status
 
-The backend implements account management, user-owned product watches, eBay US price checks, saved price history, and in-app target-price alerts. The Products and Alerts views use the API. Other dashboard views remain prototypes. A one-shot worker checks active watches; recurring scheduling and email/push delivery are deployment or future work.
+The backend implements account management, secure password reset, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, recurring checks, email delivery, and browser push delivery. The Products and Alerts views use the API. Other dashboard views remain prototypes.
 
 ## 2. Current system
 
