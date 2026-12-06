@@ -33,6 +33,16 @@ DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/price_ale
 JWT_SECRET_KEY=<generate-a-unique-random-value>
 EBAY_CLIENT_ID=<eBay-production-app-client-id>
 EBAY_CLIENT_SECRET=<eBay-production-app-client-secret>
+PRICE_CHECK_INTERVAL_SECONDS=7200
+SMTP_HOST=<smtp-host>
+SMTP_PORT=587
+SMTP_USERNAME=<smtp-username>
+SMTP_PASSWORD=<smtp-password>
+SMTP_FROM=<from-address>
+SMTP_USE_TLS=true
+VAPID_PUBLIC_KEY=<base64url-vapid-public-key>
+VAPID_PRIVATE_KEY=<base64url-vapid-private-key>
+VAPID_SUBJECT=mailto:admin@example.com
 ```
 
 Generate a JWT secret locally, then paste the generated output into `.env`:
@@ -125,7 +135,7 @@ Authorization: Bearer <access_token>
 
 Manual checks and price history are available from the Products page. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Email and push notifications and a dedicated price-history chart page are not implemented yet.
 
-For an existing database, apply `backend/migrations/0004_create_price_observations.sql` and `backend/migrations/0005_create_price_alerts.sql` after the earlier migrations.
+For an existing database, apply the SQL files in `backend/migrations/` in numeric order after the earlier migrations. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`.
 
 The alerts API is authenticated:
 
