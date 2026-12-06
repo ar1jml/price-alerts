@@ -31,10 +31,10 @@ def send_email_notification(user: User, alert: PriceAlert) -> None:
     if not smtp_host:
         return
 
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_port = int(os.environ["SMTP_PORT"])
     smtp_username = os.getenv("SMTP_USERNAME")
     smtp_password = os.getenv("SMTP_PASSWORD")
-    smtp_from = os.getenv("SMTP_FROM", smtp_username or "price-alerts@localhost")
+    smtp_from = os.environ["SMTP_FROM"]
 
     message = EmailMessage()
     message["Subject"] = f"Price target reached: {alert.product_name}"
@@ -52,7 +52,7 @@ def send_email_notification(user: User, alert: PriceAlert) -> None:
         context = ssl.create_default_context()
         with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as smtp:
             smtp.ehlo()
-            if os.getenv("SMTP_USE_TLS", "true").lower() == "true":
+            if os.environ["SMTP_USE_TLS"].lower() == "true":
                 smtp.starttls(context=context)
             if smtp_username:
                 smtp.login(smtp_username, smtp_password or "")
@@ -67,8 +67,9 @@ def send_browser_push_notifications(
     alert: PriceAlert,
 ) -> None:
     vapid_private_key = os.getenv("VAPID_PRIVATE_KEY")
-    vapid_subject = os.getenv("VAPID_SUBJECT", "mailto:admin@localhost")
-    if not vapid_private_key or not os.getenv("VAPID_PUBLIC_KEY"):
+    vapid_public_key = os.getenv("VAPID_PUBLIC_KEY")
+    vapid_subject = os.getenv("VAPID_SUBJECT")
+    if not vapid_private_key or not vapid_public_key or not vapid_subject:
         return
 
     try:
