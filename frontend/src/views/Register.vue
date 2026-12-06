@@ -78,6 +78,38 @@ async function submitForm() {
     isSubmitting.value = false
   }
 }
+
+async function requestPasswordReset() {
+  if (!email.value) {
+    errorMessage.value = 'Enter your email address first.'
+    return
+  }
+
+  isSubmitting.value = true
+  errorMessage.value = ''
+  successMessage.value = ''
+  try {
+    const response = await fetch(
+      `${apiBaseUrl}/api/v1/auth/password-reset/request`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.value }),
+      },
+    )
+    const result = await response.json()
+    if (!response.ok) {
+      throw new Error(getErrorMessage(result.detail, response.status))
+    }
+    successMessage.value = result.message
+  } catch (error) {
+    errorMessage.value = error instanceof Error
+      ? error.message
+      : 'Unable to request a password reset.'
+  } finally {
+    isSubmitting.value = false
+  }
+}
 </script>
 
 <template>
@@ -250,6 +282,15 @@ async function submitForm() {
             <button class="auth-submit" type="submit" :disabled="isSubmitting">
               {{ isSubmitting ? 'Signing in…' : 'Sign in' }}
               <font-awesome-icon icon="arrow-right" />
+            </button>
+
+            <button
+              class="forgot-password"
+              type="button"
+              :disabled="isSubmitting"
+              @click="requestPasswordReset"
+            >
+              Forgot password?
             </button>
 
             <p class="auth-switch">
@@ -572,6 +613,27 @@ async function submitForm() {
 
 .auth-switch button:hover {
   color: white;
+}
+
+.forgot-password {
+  margin: -4px auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #73aaff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.forgot-password:hover {
+  color: white;
+}
+
+.forgot-password:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .auth-footer {
