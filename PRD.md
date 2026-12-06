@@ -29,6 +29,7 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | --- | --- |
 | Register an account | Implemented in the backend |
 | Log in and receive a JWT access token | Implemented in the backend |
+| Request and complete password reset | Implemented |
 | Connect the Vue registration and login UI to the backend | Implemented |
 | Create, update, pause, resume, and delete user-owned product watches | Implemented |
 | Save target prices and validate watch ownership | Implemented |
