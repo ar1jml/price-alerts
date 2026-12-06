@@ -9,7 +9,6 @@ load_environment()
 
 password_hash = PasswordHash.recommended()
 JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 
 def hash_password(password: str) -> str:
@@ -25,7 +24,9 @@ def create_access_token(
     expires_delta: timedelta | None = None,
 ) -> str:
     expires_at = datetime.now(timezone.utc) + (
-        expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        expires_delta or timedelta(
+            minutes=int(os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"])
+        )
     )
     return jwt.encode(
         {"sub": subject, "exp": expires_at},
