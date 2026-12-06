@@ -28,6 +28,8 @@ source .venv/bin/activate
 
 Create `backend/.env` locally. Do not commit it. The configuration loader reads this file from the backend directory.
 
+For the frontend, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL`.
+
 ```dotenv
 DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/price_alerts
 JWT_SECRET_KEY=<generate-a-unique-random-value>
