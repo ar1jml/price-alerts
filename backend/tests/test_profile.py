@@ -105,3 +105,40 @@ def test_profile_update_requires_authentication(profile_client):
     )
 
     assert response.status_code == 401
+
+
+def test_notification_preferences_can_be_updated(profile_client):
+    client, token = profile_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.patch(
+        "/api/v1/auth/me/notification-preferences",
+        headers=headers,
+        json={
+            "email_notifications_enabled": False,
+            "browser_notifications_enabled": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["email_notifications_enabled"] is False
+    assert response.json()["browser_notifications_enabled"] is True
+
+
+def test_push_subscription_can_be_saved(profile_client):
+    client, token = profile_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.put(
+        "/api/v1/auth/me/push-subscription",
+        headers=headers,
+        json={
+            "endpoint": "https://push.example.test/subscription",
+            "keys": {
+                "p256dh": "test-p256dh",
+                "auth": "test-auth",
+            },
+        },
+    )
+
+    assert response.status_code == 204
