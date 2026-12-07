@@ -2,18 +2,19 @@
 
 ## 1. Current status
 
-The backend implements account management, secure password reset, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, recurring checks, email delivery, and browser push delivery. The Products and Alerts views use the API. Other dashboard views remain prototypes.
+The backend implements account management, secure password reset, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, and email/browser-push delivery. The Products, Price History, and Alerts views use the API. A one-shot worker is scheduled externally; other dashboard views remain prototypes.
 
 ## 2. Current system
 
 ```mermaid
 flowchart LR
-    Browser["Vue 3 / Vite UI<br/>authentication, products and alerts"]
+    Browser["Vue 3 / Vite UI<br/>authentication, products, history and alerts"]
     Client["Swagger UI or API client"]
     API["FastAPI<br/>/api/v1"]
     Schema["Pydantic schemas"]
     Service["Auth, watch, price-check<br/>and alert services"]
     Provider["eBay Browse API"]
+    Scheduler["Single external scheduler<br/>every 2 hours, no overlap"]
     Worker["One-shot price-check worker"]
     DBSession["SQLAlchemy session"]
     DB[("PostgreSQL")]
@@ -25,6 +26,7 @@ flowchart LR
     Service --> Provider
     Service --> DBSession
     DBSession --> DB
+    Scheduler --> Worker
     Worker --> Service
 ```
 
@@ -40,7 +42,7 @@ flowchart LR
 - `app/core/config.py` loads `backend/.env` without overriding environment variables already set by the process.
 - `app/db/session.py` reads `DATABASE_URL`, creates the SQLAlchemy engine, and provides request-scoped database sessions.
 - `app/models/` defines users, product watches, price observations, and price alerts.
-- `app/tasks/run_price_checks.py` processes active watches once and records failures to the worker log.
+- `app/tasks/run_price_checks.py` processes active watches once and records failures to the worker log. A single external scheduler invokes it every two hours with overlap prevention; the API does not start scheduler tasks.
 
 ## 4. Authentication request flow
 
@@ -85,4 +87,4 @@ Product watches belong to users, and price observations belong to watches. A pri
 
 ## 7. Planned architecture extensions
 
-Remaining extensions include recurring job configuration, email/push delivery, notification preferences, and dedicated price-history charts. The current eBay integration supports eBay US only; alerts are in-app and require no external messaging provider.
+Remaining extensions include additional store providers and live verification of configured eBay, email, and browser-push delivery. The eBay integration supports eBay US only.
