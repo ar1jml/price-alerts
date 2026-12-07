@@ -1,7 +1,7 @@
 # Price Alerts — Product Requirements Document
 
-**Status:** Early development  
-**Document scope:** Proposed product requirements; features marked planned are not implemented yet.
+**Status:** Shopper-focused MVP in progress
+**Document scope:** First-release shopper requirements, current implementation, and launch-readiness gaps.
 
 ## 1. Product overview
 
@@ -43,6 +43,20 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | Derive a user's monitored stores from product URLs | Implemented |
 | Restrict user administration to administrators | Implemented; first administrator bootstrap required |
 
+### Completion estimate (2026-12-07)
+
+Assuming the first release focuses on shoppers, eBay US price checks, and in-app alerts, the MVP is approximately **75% feature-complete** and **55% ready for a public launch**. These are directional product estimates, not measured project metrics. The main shopper flow is implemented, but production scheduling, live provider and notification verification, and feedback from real shoppers remain.
+
+Administrator tools support operations; they are not counted as shopper-facing MVP progress. Additional store providers and notification preferences should be prioritized from user feedback rather than treated as prerequisites for the initial eBay-focused release.
+
+Before inviting general users:
+
+1. Configure and verify one production scheduler for recurring checks, including overlap prevention and failure visibility.
+2. Verify eBay checks with representative listings and confirm that users can tell when a price was last checked or a check failed.
+3. Decide which notification channels are in the first release, then verify delivery end to end with real credentials and subscriptions.
+4. Run shopper acceptance sessions for registration, adding a product and target, reviewing history, and receiving an alert, including mobile usability.
+5. Confirm deployment-specific privacy, database backup, monitoring, and recovery procedures.
+
 ## 5. Functional requirements
 
 ### Accounts
@@ -72,7 +86,7 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 - Manual price checks are recorded with their observation time. **Implemented in the backend.**
 - Users can review recorded observations through the API and a Products page history dialog. **Implemented.**
 - Dedicated price-history charts and analytics are implemented from saved observations.
-- A one-shot worker processes active watches; one external scheduler runs it every two hours with overlap prevention. **Worker implemented; deployment configuration required.**
+- A one-shot worker processes active watches. **Worker implemented; a production scheduler and overlap prevention still need deployment configuration and verification.**
 - An in-app alert is created when a checked price reaches or falls below the configured target. Duplicate alerts are suppressed until the price rises above the target. **Implemented.**
 - Users can view, read, unread, and dismiss their own alerts. **Implemented.**
 - Email and push delivery code is implemented; configured credentials, subscriptions, and live delivery still require verification.
@@ -97,7 +111,7 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 
 ## 8. Success measures
 
-Once product tracking is implemented, evaluate:
+After a controlled shopper release, evaluate:
 
 - Number of active tracked products per user.
 - Percentage of scheduled price checks completed successfully.
