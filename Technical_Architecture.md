@@ -2,7 +2,7 @@
 
 ## 1. Current status
 
-The backend implements account management, secure password reset, role-protected administrator user management, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, dashboard summaries, derived store summaries, and email/browser-push delivery. The Dashboard, Products, Stores, Price History, and Alerts views use authenticated API data. A one-shot worker is scheduled externally.
+The backend implements account management, secure password reset, role-protected administrator user management, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, dashboard summaries, and derived store summaries. The Dashboard, Products, Stores, Price History, and Alerts views use authenticated API data. Email and browser-push delivery code is implemented but requires live verification. A one-shot price-check worker is available; production scheduler configuration remains a deployment task.
 
 ## 2. Current system
 
@@ -16,7 +16,7 @@ flowchart LR
     Dashboard["Dashboard and store summary API"]
     Admin["Admin-only user API"]
     Provider["eBay Browse API"]
-    Scheduler["Single external scheduler<br/>every 2 hours, no overlap"]
+    Scheduler["Production scheduler to configure<br/>every 2 hours, no overlap"]
     Worker["One-shot price-check worker"]
     DBSession["SQLAlchemy session"]
     DB[("PostgreSQL")]
@@ -48,7 +48,7 @@ flowchart LR
 - `app/core/config.py` loads `backend/.env` without overriding environment variables already set by the process.
 - `app/db/session.py` reads `DATABASE_URL`, creates the SQLAlchemy engine, and provides request-scoped database sessions.
 - `app/models/` defines users, product watches, price observations, and price alerts.
-- `app/tasks/run_price_checks.py` processes active watches once and records failures to the worker log. A single external scheduler invokes it every two hours with overlap prevention; the API does not start scheduler tasks.
+- `app/tasks/run_price_checks.py` processes active watches once and records failures to the worker log. Deployment must configure exactly one scheduler, with a two-hour cadence and overlap prevention; the API does not start scheduler tasks.
 
 ## 4. Authentication request flow
 
@@ -79,6 +79,8 @@ The `User` model stores:
 | `first_name` | User's first name for account display |
 | `email` | Unique account email |
 | `hashed_password` | Password hash; never the original password |
+| `role` | `user` or `admin`, used to protect administrator operations |
+| `is_active` | Whether the account may authenticate |
 | `avatar_url` | URL path for the user's uploaded profile photo |
 | `created_at` | Account creation time |
 
@@ -93,4 +95,4 @@ Product watches belong to users, and price observations belong to watches. A pri
 
 ## 7. Planned architecture extensions
 
-Remaining extensions include additional store providers, production scheduler configuration, and live verification of configured eBay, email, and browser-push delivery. The eBay integration supports eBay US only.
+Remaining release work is deployment configuration and verification of scheduled checks, eBay price retrieval, and configured email/browser-push delivery. Additional store providers are a post-MVP extension to prioritize from shopper feedback; the current integration supports eBay US only.
