@@ -35,10 +35,10 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | Save target prices and validate watch ownership | Implemented |
 | Manually check an eBay US listing and persist observed prices | Implemented in the backend API |
 | Show price history from the Products page | Implemented |
-| Dedicated price-history charts and analytics | Planned |
-| Process active watches in a scheduled worker | Worker implemented; recurring schedule configuration remains |
+| Dedicated price-history charts and analytics | Implemented |
+| Process active watches in a scheduled worker | Worker implemented; deployment scheduler configuration remains |
 | Create and manage in-app alerts when a price reaches its target | Implemented |
-| Send email or push notifications | Planned |
+| Send email or push notifications | Implemented; live delivery verification required |
 
 ## 5. Functional requirements
 
@@ -57,19 +57,19 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 - A signed-in user can add and manage a product watch with a URL and target price. **Implemented.**
 - Product watch data is private to the owning user. **Implemented.**
 - A signed-in user can manually check an eBay US listing and review saved observations through the API. **Implemented.**
-- The first price-check integration supports eBay US URLs; unsupported URLs receive a validation error.
+- Users may save product URLs from any store. Automatic price checks support eBay US; unsupported stores remain manual-only and return a validation error when checked.
 - A one-shot scheduled worker is implemented; recurring scheduling is configured by deployment.
-- Users can review saved price history in the Products page. Dedicated charts and external notifications remain planned.
+- Users can review saved price history and charts on the Price History page. **Implemented.**
 
 ### Price history and notifications
 
 - Manual price checks are recorded with their observation time. **Implemented in the backend.**
 - Users can review recorded observations through the API and a Products page history dialog. **Implemented.**
-- Dedicated price-history charts and analytics are planned.
-- A one-shot worker processes active watches; recurring scheduling is configured by the deployment. **Worker implemented.**
+- Dedicated price-history charts and analytics are implemented from saved observations.
+- A one-shot worker processes active watches; one external scheduler runs it every two hours with overlap prevention. **Worker implemented; deployment configuration required.**
 - An in-app alert is created when a checked price reaches or falls below the configured target. Duplicate alerts are suppressed until the price rises above the target. **Implemented.**
 - Users can view, read, unread, and dismiss their own alerts. **Implemented.**
-- Email and push delivery remain planned.
+- Email and push delivery code is implemented; configured credentials, subscriptions, and live delivery still require verification.
 
 ## 6. Non-functional requirements
 
