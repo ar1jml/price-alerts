@@ -113,6 +113,9 @@
                   {{ formatObservedPrice(latestPrices[watch.id]) }}
                 </strong>
                 <span v-else aria-label="No price loaded">—</span>
+                <small v-if="!supportsPriceChecks(watch)" class="last-checked">
+                  Automatic checks are not available for this store yet.
+                </small>
                 <small v-if="latestPrices[watch.id]" class="last-checked">
                   Checked {{ formatObservedAt(latestPrices[watch.id].observed_at) }}
                 </small>
@@ -136,7 +139,8 @@
                   <button
                     type="button"
                     class="action-btn check-price-btn"
-                    :disabled="checkingWatchId === watch.id"
+                    :disabled="checkingWatchId === watch.id || !supportsPriceChecks(watch)"
+                    :title="supportsPriceChecks(watch) ? '' : 'Automatic price checks are only available for eBay US listings.'"
                     @click="checkPrice(watch)"
                   >
                     {{ checkingWatchId === watch.id ? 'Checking...' : 'Check Price' }}
@@ -229,6 +233,9 @@
               maxlength="2048"
               required
             />
+            <small class="form-help">
+              You can save a URL from any store. Automatic price checks currently support eBay US only.
+            </small>
           </div>
 
           <div class="form-group">
@@ -427,6 +434,15 @@ function formatObservedAt(value) {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value))
+}
+
+function supportsPriceChecks(watch) {
+  try {
+    const hostname = new URL(watch.product_url).hostname.toLowerCase()
+    return hostname === 'ebay.com' || hostname === 'www.ebay.com'
+  } catch {
+    return false
+  }
 }
 
 async function checkPrice(watch) {
@@ -921,6 +937,13 @@ td {
   border: 1px solid #d1d5db;
   border-radius: 7px;
   font-size: 14px;
+}
+
+.form-help {
+  display: block;
+  margin-top: 6px;
+  color: #6b7280;
+  font-size: 12px;
 }
 
 .submit-btn {
