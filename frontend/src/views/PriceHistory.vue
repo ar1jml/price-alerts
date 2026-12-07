@@ -1,53 +1,72 @@
 <template>
   <div class="price-history-page">
-    <!-- Header -->
     <div class="page-header">
       <div>
         <h1>Price History</h1>
-        <p>Track how product prices change over time.</p>
+        <p>Review saved price checks for your tracked products.</p>
       </div>
 
-      <button class="refresh-btn" @click="refreshData">
-        ↻ Refresh
+      <button
+        class="refresh-btn"
+        type="button"
+        :disabled="loadingWatches || loadingHistory || !watches.length"
+        @click="refreshData"
+      >
+        {{ loadingWatches || loadingHistory ? 'Refreshing...' : '↻ Refresh' }}
       </button>
     </div>
 
-    <!-- Product selector -->
     <div class="filter-card">
       <div class="filter-group">
-        <label>Product</label>
-
-        <select v-model="selectedProduct">
-          <option value="iphone">iPhone 15</option>
-          <option value="samsung">Samsung Galaxy S24</option>
-          <option value="macbook">MacBook Air M3</option>
+        <label for="history-product">Product</label>
+        <select
+          id="history-product"
+          v-model="selectedWatchId"
+          :disabled="loadingWatches || !watches.length"
+          @change="loadPriceHistory"
+        >
+          <option value="" disabled>Select a product</option>
+          <option v-for="watch in watches" :key="watch.id" :value="String(watch.id)">
+            {{ watch.name }}
+          </option>
         </select>
       </div>
 
       <div class="filter-group">
-        <label>Store</label>
-
-        <select v-model="selectedStore">
-          <option value="all">All Stores</option>
-          <option value="amazon">Amazon</option>
-          <option value="bestbuy">Best Buy</option>
-          <option value="walmart">Walmart</option>
+        <label for="history-store">Store</label>
+        <select id="history-store" v-model="selectedStore">
+          <option value="all">All stores</option>
+          <option value="ebay_us">eBay US</option>
         </select>
       </div>
 
       <div class="filter-group">
-        <label>Period</label>
-
-        <select v-model="selectedPeriod">
+        <label for="history-period">Period</label>
+        <select id="history-period" v-model="selectedPeriod">
           <option value="7">Last 7 days</option>
           <option value="30">Last 30 days</option>
           <option value="90">Last 3 months</option>
           <option value="365">Last year</option>
+          <option value="all">All time</option>
         </select>
       </div>
     </div>
 
-    <!-- Product information -->
+    <p v-if="error" class="page-error" role="alert">
+      {{ error }}
+      <button type="button" @click="refreshData">Retry</button>
+    </p>
+
+    <div v-if="loadingWatches" class="page-state" role="status">
+      Loading product watches...
+    </div>
+    <div v-else-if="!watches.length && !error" class="page-state">
+      You have no product watches yet. Add a watch before checking its price history.
+    </div>
+    <div v-else-if="loadingHistory" class="page-state" role="status">
+      Loading price history...
+    </div>
+    <template v-else-if="selectedWatch">
     <div class="product-card">
       <div class="product-info">
         <div class="product-image">
@@ -55,52 +74,54 @@
         </div>
 
         <div>
-          <h2>{{ product.name }}</h2>
-          <p>{{ product.store }}</p>
+          <h2>{{ selectedWatch.name }}</h2>
+          <a :href="selectedWatch.product_url" target="_blank" rel="noopener noreferrer">
+            Open product listing
+          </a>
         </div>
       </div>
 
       <div class="current-price">
         <span>Current Price</span>
-        <strong>${{ product.currentPrice.toFixed(2) }}</strong>
+        <strong>{{ currentPrice ? formatPrice(currentPrice.price, currentPrice.currency) : '—' }}</strong>
+        <small v-if="currentPrice">Checked {{ formatDate(currentPrice.observed_at) }}</small>
       </div>
     </div>
 
-    <!-- Statistics -->
     <div class="stats-grid">
       <div class="stat-card">
         <span>Lowest Price</span>
-        <strong>${{ lowestPrice.toFixed(2) }}</strong>
+        <strong>{{ formatStat(lowestPrice) }}</strong>
         <small>Best price recorded</small>
       </div>
 
       <div class="stat-card">
         <span>Highest Price</span>
-        <strong>${{ highestPrice.toFixed(2) }}</strong>
+        <strong>{{ formatStat(highestPrice) }}</strong>
         <small>Highest price recorded</small>
       </div>
 
       <div class="stat-card">
         <span>Average Price</span>
-        <strong>${{ averagePrice.toFixed(2) }}</strong>
+        <strong>{{ formatStat(averagePrice) }}</strong>
         <small>Average historical price</small>
       </div>
 
       <div class="stat-card">
         <span>Price Change</span>
-        <strong :class="priceChange >= 0 ? 'increase' : 'decrease'">
+        <strong v-if="priceChange !== null" :class="priceChange >= 0 ? 'increase' : 'decrease'">
           {{ priceChange >= 0 ? '+' : '' }}{{ priceChange.toFixed(1) }}%
         </strong>
+        <strong v-else>—</strong>
         <small>Compared with previous price</small>
       </div>
     </div>
 
-    <!-- Chart -->
     <div class="chart-card">
       <div class="chart-header">
         <div>
           <h2>Price Trend</h2>
-          <p>Historical price changes</p>
+          <p>Based on {{ filteredHistory.length }} saved price checks</p>
         </div>
 
         <div class="chart-legend">
@@ -109,76 +130,59 @@
         </div>
       </div>
 
-      <div class="chart">
-        <div class="y-axis">
-          <span>$900</span>
-          <span>$850</span>
-          <span>$800</span>
-          <span>$750</span>
-          <span>$700</span>
+      <div v-if="chartCoordinates.length" class="chart">
+        <div class="y-axis" aria-hidden="true">
+          <span v-for="label in chartLabels" :key="label">{{ formatStat(label) }}</span>
         </div>
-
         <div class="chart-area">
-          <div class="grid-line line-1"></div>
-          <div class="grid-line line-2"></div>
-          <div class="grid-line line-3"></div>
-          <div class="grid-line line-4"></div>
-          <div class="grid-line line-5"></div>
-
+          <div v-for="line in 5" :key="line" class="grid-line" :class="`line-${line}`"></div>
           <svg
             viewBox="0 0 800 300"
             preserveAspectRatio="none"
             class="price-chart"
+            role="img"
+            :aria-label="`${selectedWatch.name} price history chart`"
           >
             <polyline
-              points="0,190 100,170 200,205 300,140 400,155 500,110 600,125 700,85 800,105"
+              v-if="chartCoordinates.length > 1"
+              :points="chartPoints"
               fill="none"
               stroke="currentColor"
               stroke-width="4"
               stroke-linecap="round"
               stroke-linejoin="round"
             />
-
-            <circle cx="0" cy="190" r="5" />
-            <circle cx="100" cy="170" r="5" />
-            <circle cx="200" cy="205" r="5" />
-            <circle cx="300" cy="140" r="5" />
-            <circle cx="400" cy="155" r="5" />
-            <circle cx="500" cy="110" r="5" />
-            <circle cx="600" cy="125" r="5" />
-            <circle cx="700" cy="85" r="5" />
-            <circle cx="800" cy="105" r="5" />
+            <circle
+              v-for="(point, index) in chartCoordinates"
+              :key="chartHistory[index].id"
+              :cx="point.x"
+              :cy="point.y"
+              r="5"
+            />
           </svg>
-
           <div class="x-axis">
-            <span>Sep 1</span>
-            <span>Sep 3</span>
-            <span>Sep 5</span>
-            <span>Sep 7</span>
-            <span>Sep 9</span>
-            <span>Sep 11</span>
-            <span>Sep 13</span>
-            <span>Sep 15</span>
+            <span>{{ chartHistory.length ? formatShortDate(chartHistory[0].observed_at) : '' }}</span>
+            <span>{{ chartHistory.length > 1 ? formatShortDate(chartHistory[chartHistory.length - 1].observed_at) : '' }}</span>
           </div>
         </div>
       </div>
+      <p v-else class="empty-state">No price checks in this period yet.</p>
     </div>
 
-    <!-- History table -->
     <div class="history-card">
       <div class="history-header">
         <div>
           <h2>Price Records</h2>
-          <p>Recent price observations for this product.</p>
+          <p>Most recent observations are shown first.</p>
         </div>
       </div>
 
       <div class="table-wrapper">
-        <table>
+        <table v-if="filteredHistory.length">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Store</th>
+              <th>Observed</th>
+              <th>Listing</th>
               <th>Price</th>
               <th>Change</th>
             </tr>
@@ -186,142 +190,206 @@
 
           <tbody>
             <tr
-              v-for="(record, index) in priceHistory"
-              :key="record.date"
+              v-for="(record, index) in filteredHistory"
+              :key="record.id"
             >
-              <td>{{ record.date }}</td>
-
-              <td>{{ record.store }}</td>
+              <td>{{ formatDate(record.observed_at) }}</td>
+              <td>
+                <a :href="record.product_url" target="_blank" rel="noopener noreferrer">
+                  {{ record.source.replaceAll('_', ' ') }}
+                </a>
+              </td>
 
               <td class="price">
-                ${{ record.price.toFixed(2) }}
+                {{ formatPrice(record.price, record.currency) }}
               </td>
 
               <td>
-                <span
-                  :class="
-                    index === priceHistory.length - 1
-                      ? 'change neutral'
-                      : record.price < priceHistory[index + 1].price
-                        ? 'change down'
-                        : 'change up'
-                  "
-                >
-                  {{
-                    index === priceHistory.length - 1
-                      ? '—'
-                      : record.price < priceHistory[index + 1].price
-                        ? '↓ Lower'
-                        : '↑ Higher'
-                  }}
+                <span :class="changeClass(index)">
+                  {{ changeLabel(index) }}
                 </span>
               </td>
             </tr>
           </tbody>
         </table>
+        <p v-else class="empty-state">No price checks in this period yet.</p>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { listProductWatchPriceHistory, listProductWatches } from '../services/api'
 
-const selectedProduct = ref('iphone')
+const watches = ref([])
+const selectedWatchId = ref('')
 const selectedStore = ref('all')
 const selectedPeriod = ref('30')
+const priceHistory = ref([])
+const loadingWatches = ref(true)
+const loadingHistory = ref(false)
+const error = ref('')
+let historyRequestId = 0
 
-const products = {
-  iphone: {
-    name: 'iPhone 15',
-    store: 'Amazon',
-    currentPrice: 799.99
-  },
+const selectedWatch = computed(() =>
+  watches.value.find(watch => String(watch.id) === selectedWatchId.value) ?? null,
+)
 
-  samsung: {
-    name: 'Samsung Galaxy S24',
-    store: 'Best Buy',
-    currentPrice: 749.99
-  },
+const filteredHistory = computed(() => {
+  const now = Date.now()
+  const periodDays = selectedPeriod.value === 'all' ? null : Number(selectedPeriod.value)
+  return priceHistory.value.filter(record => {
+    if (selectedStore.value !== 'all' && record.source !== selectedStore.value) {
+      return false
+    }
+    if (periodDays === null) return true
+    const observedAt = new Date(record.observed_at).getTime()
+    return Number.isFinite(observedAt) && observedAt >= now - periodDays * 86400000
+  })
+})
 
-  macbook: {
-    name: 'MacBook Air M3',
-    store: 'Amazon',
-    currentPrice: 1099.99
+const chartHistory = computed(() => [...filteredHistory.value].reverse())
+const prices = computed(() => filteredHistory.value.map(record => Number(record.price)))
+const currentPrice = computed(() => filteredHistory.value[0] ?? null)
+const lowestPrice = computed(() => prices.value.length ? Math.min(...prices.value) : null)
+const highestPrice = computed(() => prices.value.length ? Math.max(...prices.value) : null)
+const averagePrice = computed(() => prices.value.length
+  ? prices.value.reduce((sum, price) => sum + price, 0) / prices.value.length
+  : null)
+const priceChange = computed(() => {
+  if (prices.value.length < 2) return null
+  const oldest = prices.value[prices.value.length - 1]
+  if (oldest === 0) return null
+  return ((prices.value[0] - oldest) / oldest) * 100
+})
+
+const chartCoordinates = computed(() => {
+  const values = chartHistory.value.map(record => Number(record.price))
+  if (!values.length) return []
+
+  const minimum = Math.min(...values)
+  const maximum = Math.max(...values)
+  const range = maximum - minimum || Math.max(maximum * 0.02, 1)
+  return values.map((value, index) => ({
+    x: values.length === 1 ? 400 : (index / (values.length - 1)) * 800,
+    y: 270 - ((value - minimum) / range) * 240,
+  }))
+})
+
+const chartPoints = computed(() =>
+  chartCoordinates.value.map(point => `${point.x},${point.y}`).join(' '),
+)
+
+const chartLabels = computed(() => {
+  if (!chartHistory.value.length) return []
+  const values = chartHistory.value.map(record => Number(record.price))
+  const minimum = Math.min(...values)
+  const maximum = Math.max(...values)
+  const range = maximum - minimum || Math.max(maximum * 0.02, 1)
+  return Array.from({ length: 5 }, (_, index) => maximum - (range * index) / 4)
+})
+
+onMounted(loadWatches)
+
+async function loadWatches() {
+  loadingWatches.value = true
+  error.value = ''
+  try {
+    const result = await listProductWatches()
+    if (!Array.isArray(result)) {
+      throw new Error('The server returned an invalid product watch list.')
+    }
+    watches.value = result
+    if (!result.some(watch => String(watch.id) === selectedWatchId.value)) {
+      selectedWatchId.value = result.length ? String(result[0].id) : ''
+    }
+    await loadPriceHistory()
+  } catch (requestError) {
+    error.value = errorMessage(requestError)
+  } finally {
+    loadingWatches.value = false
   }
 }
 
-const product = computed(() => products[selectedProduct.value])
-
-const priceHistory = ref([
-  {
-    date: 'Sep 15, 2026',
-    store: 'Amazon',
-    price: 799.99
-  },
-  {
-    date: 'Sep 13, 2026',
-    store: 'Amazon',
-    price: 819.99
-  },
-  {
-    date: 'Sep 11, 2026',
-    store: 'Amazon',
-    price: 789.99
-  },
-  {
-    date: 'Sep 9, 2026',
-    store: 'Amazon',
-    price: 829.99
-  },
-  {
-    date: 'Sep 7, 2026',
-    store: 'Amazon',
-    price: 849.99
-  },
-  {
-    date: 'Sep 5, 2026',
-    store: 'Amazon',
-    price: 819.99
-  },
-  {
-    date: 'Sep 3, 2026',
-    store: 'Amazon',
-    price: 839.99
-  },
-  {
-    date: 'Sep 1, 2026',
-    store: 'Amazon',
-    price: 859.99
+async function loadPriceHistory() {
+  const requestId = ++historyRequestId
+  const watchId = selectedWatchId.value
+  if (!watchId) {
+    priceHistory.value = []
+    return
   }
-])
 
-const prices = computed(() =>
-  priceHistory.value.map(record => record.price)
-)
+  loadingHistory.value = true
+  error.value = ''
+  try {
+    const result = await listProductWatchPriceHistory(watchId)
+    if (!Array.isArray(result)) {
+      throw new Error('The server returned invalid price history.')
+    }
+    if (requestId === historyRequestId) {
+      priceHistory.value = result
+    }
+  } catch (requestError) {
+    if (requestId === historyRequestId) {
+      error.value = errorMessage(requestError)
+      priceHistory.value = []
+    }
+  } finally {
+    if (requestId === historyRequestId) {
+      loadingHistory.value = false
+    }
+  }
+}
 
-const lowestPrice = computed(() =>
-  Math.min(...prices.value)
-)
+async function refreshData() {
+  await loadWatches()
+}
 
-const highestPrice = computed(() =>
-  Math.max(...prices.value)
-)
+function errorMessage(requestError) {
+  return requestError instanceof Error
+    ? requestError.message
+    : 'Could not load price history. Please try again.'
+}
 
-const averagePrice = computed(() =>
-  prices.value.reduce((sum, price) => sum + price, 0) /
-  prices.value.length
-)
+function formatPrice(value, currency) {
+  return `${currency} ${Number(value).toFixed(2)}`
+}
 
-const priceChange = computed(() => {
-  const first = prices.value[prices.value.length - 1]
-  const current = prices.value[0]
+function formatStat(value) {
+  if (value === null) return '—'
+  return formatPrice(value, currentPrice.value?.currency ?? selectedWatch.value?.currency ?? '')
+}
 
-  return ((current - first) / first) * 100
-})
+function formatDate(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? 'Unknown date'
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
 
-function refreshData() {
-  console.log('Refreshing price history...')
+function formatShortDate(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date)
+}
+
+function changeClass(index) {
+  const current = Number(filteredHistory.value[index]?.price)
+  const previous = Number(filteredHistory.value[index + 1]?.price)
+  if (index === filteredHistory.value.length - 1 || !Number.isFinite(previous)) {
+    return 'change neutral'
+  }
+  return current < previous ? 'change down' : current > previous ? 'change up' : 'change neutral'
+}
+
+function changeLabel(index) {
+  const current = Number(filteredHistory.value[index]?.price)
+  const previous = Number(filteredHistory.value[index + 1]?.price)
+  if (index === filteredHistory.value.length - 1 || !Number.isFinite(previous)) return '—'
+  return current < previous ? '↓ Lower' : current > previous ? '↑ Higher' : '—'
 }
 </script>
 
