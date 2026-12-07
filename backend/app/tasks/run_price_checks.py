@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.session import SessionLocal
 from app.repositories.product_watch_repository import list_active_product_watches
-from app.services.ebay_price_provider import EbayPriceProviderError
+from app.services.ebay_price_provider import EbayPriceProviderError, UnsupportedStoreError
 from app.services.price_check_service import (
     PriceCurrencyMismatchError,
     ProductWatchInactiveError,
@@ -44,9 +44,16 @@ def run_price_checks_once(
                     user_id,
                     require_active=True,
                 )
-            except (ProductWatchNotFoundError, ProductWatchInactiveError):
+            except (
+                ProductWatchNotFoundError,
+                ProductWatchInactiveError,
+                UnsupportedStoreError,
+            ):
                 summary.skipped += 1
-                logger.info("Skipping unavailable or paused product watch %s", watch_id)
+                logger.info(
+                    "Skipping unavailable, paused, or unsupported product watch %s",
+                    watch_id,
+                )
             except (
                 EbayPriceProviderError,
                 PriceCurrencyMismatchError,
