@@ -23,10 +23,13 @@ Price Alerts is an early-stage price-tracking application. The goal is to help s
 - Password hashing and JWT access-token creation
 - Vue registration/sign-in forms connected to the authentication API
 - User-owned product watch management, manual eBay US price checks, saved history, and in-app target-price alerts
-- Vue 3/Vite dashboard interface prototype
+- Vue 3/Vite shopper interface for the Dashboard, Products, Stores, Price History, Alerts, and Settings
+- Administrator-only account management for operational use
 - PostgreSQL user model and backend tests
 
-The authentication UI sends registration, login, and password-reset requests to the backend and stores the access token after a successful login. The Dashboard, Products, Stores, Price History, and Alerts views use backend data. Stores are derived from saved product URLs; user administration is restricted to administrator accounts. Users can save product URLs from any store, but automatic checks currently support eBay US only. A one-shot price-check worker is available for a single external scheduler. Email and browser-push notification delivery require configured credentials.
+The shopper flow supports registration, login, password reset, product watch management, eBay US price checks, price history, and in-app target-price alerts. Users can save product URLs from any store, but price checks currently support eBay US only. The one-shot price-check worker is implemented; a production schedule is not included and must be configured by deployment. Email and browser-push delivery require credentials and end-to-end verification.
+
+**Progress estimate:** approximately 75% feature-complete for an eBay-focused shopper MVP and 55% ready for a public launch. These are directional estimates; see the [PRD](./PRD.md) for assumptions and remaining release checks. Automated tests passing does not replace live provider, notification, deployment, and shopper-acceptance validation.
 
 ## Product direction
 
