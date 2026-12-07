@@ -34,6 +34,10 @@ class EbayListingNotFoundError(EbayPriceProviderError):
     pass
 
 
+class UnsupportedStoreError(EbayPriceProviderError):
+    pass
+
+
 class EbayUnavailableError(EbayPriceProviderError):
     pass
 
@@ -55,7 +59,9 @@ def extract_legacy_item_id(product_url: str) -> str:
         "ebay.com",
         "www.ebay.com",
     }:
-        raise ValueError("Only eBay US product URLs are supported.")
+        raise UnsupportedStoreError(
+            "Automatic price checks are currently supported only for eBay US listings."
+        )
 
     path_segments = parsed_url.path.strip("/").split("/")
     for segment in reversed(path_segments):
