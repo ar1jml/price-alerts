@@ -25,7 +25,7 @@ import {
 const existingWatch = {
   id: 1,
   name: 'Wireless Headphones',
-  product_url: 'https://shop.example/products/headphones',
+  product_url: 'https://www.ebay.com/itm/headphones/123456789012',
   target_price: '79.99',
   currency: 'USD',
   is_active: true,
@@ -148,6 +148,21 @@ describe('Product watches', () => {
     expect(dialog.text()).toContain('USD 65.50')
     expect(dialog.text()).toContain(existingWatch.product_url)
     expect(dialog.text()).toContain('ebay_us')
+  })
+
+  it('lets users save other stores but disables automated price checks', async () => {
+    listProductWatches.mockResolvedValue([{
+      ...existingWatch,
+      product_url: 'https://shop.example/products/headphones',
+    }])
+
+    const wrapper = mount(Products)
+    await flushPromises()
+
+    expect(wrapper.find('.check-price-btn').element.disabled).toBe(true)
+    expect(wrapper.find('.table-wrapper').text()).toContain(
+      'Automatic checks are not available for this store yet.',
+    )
   })
 
   it('shows loading errors and a retry action', async () => {
