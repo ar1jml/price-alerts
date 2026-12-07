@@ -1,5 +1,4 @@
 import os
-import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -14,27 +13,12 @@ from app.api.product_watches import router as product_watches_router
 from app.db.base import Base
 from app.db.session import engine
 from app.services.avatar_storage import AVATAR_DIRECTORY, AVATAR_URL_PREFIX
-from app.tasks.run_price_checks import run_price_checks_once
-
-
-async def run_recurring_price_checks(interval_seconds: int) -> None:
-    while True:
-        await asyncio.to_thread(run_price_checks_once)
-        await asyncio.sleep(interval_seconds)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     Base.metadata.create_all(bind=engine)
-    interval_seconds = int(os.environ["PRICE_CHECK_INTERVAL_SECONDS"])
-    scheduler_task = asyncio.create_task(
-        run_recurring_price_checks(max(interval_seconds, 60))
-    )
-    try:
-        yield
-    finally:
-        scheduler_task.cancel()
-        await asyncio.gather(scheduler_task, return_exceptions=True)
+    yield
 
 
 app = FastAPI(
