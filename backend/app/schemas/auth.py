@@ -65,5 +65,7 @@ class UserResponse(BaseModel):
     first_name: str | None = None
     email: EmailStr
     avatar_url: str | None = None
+    role: Literal["user", "admin"]
+    is_active: bool
 
     model_config = {"from_attributes": True}

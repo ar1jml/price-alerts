@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from app.core.config import load_environment
+from app.services.store_support import supports_automatic_price_checks
 
 load_environment()
 
@@ -55,10 +56,7 @@ _token_lock = Lock()
 
 def extract_legacy_item_id(product_url: str) -> str:
     parsed_url = urlsplit(product_url)
-    if parsed_url.scheme != "https" or parsed_url.hostname not in {
-        "ebay.com",
-        "www.ebay.com",
-    }:
+    if not supports_automatic_price_checks(product_url):
         raise UnsupportedStoreError(
             "Automatic price checks are currently supported only for eBay US listings."
         )

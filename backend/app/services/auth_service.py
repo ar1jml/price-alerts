@@ -84,9 +84,8 @@ def authenticate_user(db: Session, credentials: LoginRequest) -> User | None:
     user = db.scalar(
         select(User).where(User.email == credentials.email)
     )
-    if user is None or not verify_password(
-        credentials.password,
-        user.hashed_password,
+    if user is None or not user.is_active or not verify_password(
+        credentials.password, user.hashed_password
     ):
         return None
 

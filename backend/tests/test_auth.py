@@ -32,6 +32,7 @@ def test_authenticate_user_accepts_matching_password():
     user = SimpleNamespace(
         email="shopper@example.com",
         hashed_password=hash_password("correct-password"),
+        is_active=True,
     )
 
     result = authenticate_user(
@@ -46,6 +47,7 @@ def test_authenticate_user_rejects_wrong_password():
     user = SimpleNamespace(
         email="shopper@example.com",
         hashed_password=hash_password("correct-password"),
+        is_active=True,
     )
 
     result = authenticate_user(
@@ -76,7 +78,11 @@ def test_create_access_token_requires_secret(monkeypatch):
 
 def test_get_current_user_accepts_valid_bearer_token(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-for-jwt-signing")
-    user = SimpleNamespace(id=42, email="shopper@example.com")
+    user = SimpleNamespace(
+        id=42,
+        email="shopper@example.com",
+        is_active=True,
+    )
     credentials = HTTPAuthorizationCredentials(
         scheme="Bearer",
         credentials=create_access_token(str(user.id)),

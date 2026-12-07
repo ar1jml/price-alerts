@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.auth import router as auth_router
+from app.api.admin_users import router as admin_users_router
+from app.api.dashboard import router as dashboard_router
 from app.api.price_alerts import router as price_alerts_router
 from app.api.price_checks import router as price_checks_router
 from app.api.product_watches import router as product_watches_router
@@ -41,6 +43,8 @@ app.add_middleware(
 )
 
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(admin_users_router, prefix="/api/v1")
+app.include_router(dashboard_router, prefix="/api/v1")
 app.include_router(price_alerts_router, prefix="/api/v1")
 app.include_router(product_watches_router, prefix="/api/v1")
 app.include_router(price_checks_router, prefix="/api/v1")
