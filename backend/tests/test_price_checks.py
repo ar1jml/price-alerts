@@ -21,6 +21,7 @@ from app.services import ebay_price_provider
 from app.services.ebay_price_provider import (
     EbayConfigurationError,
     EbayPrice,
+    UnsupportedStoreError,
     fetch_ebay_price,
 )
 
@@ -246,6 +247,26 @@ def test_price_check_rejects_mismatched_currency_without_saving(
     assert history.json() == []
 
 
+def test_price_check_returns_clear_error_for_unsupported_store(price_client):
+    client, token, _ = price_client
+    watch = create_watch(client, token).json()
+    headers = {"Authorization": f"Bearer {token}"}
+    updated = client.patch(
+        f"/api/v1/watches/{watch['id']}",
+        headers=headers,
+        json={"product_url": "https://shop.example/item/345678901234"},
+    )
+    assert updated.status_code == 200
+
+    checked = client.post(
+        f"/api/v1/watches/{watch['id']}/price-check",
+        headers=headers,
+    )
+
+    assert checked.status_code == 422
+    assert "currently supported only for eBay US" in checked.json()["detail"]
+
+
 def test_history_only_returns_observations_for_current_product_url(
     price_client,
     monkeypatch,
@@ -296,7 +317,7 @@ def test_extract_legacy_item_id_requires_ebay_us_listing_url():
         "https://www.ebay.com/itm/Headphones/123456789012?hash=abc"
     ) == "123456789012"
 
-    with pytest.raises(ValueError, match="Only eBay US"):
+    with pytest.raises(UnsupportedStoreError, match="currently supported only"):
         ebay_price_provider.extract_legacy_item_id(
             "https://shop.example/itm/123456789012"
         )
