@@ -215,6 +215,62 @@ export async function listPriceAlerts() {
   return readResponse(response)
 }
 
+export async function loadDashboardSummary(periodDays = 7) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/dashboard/summary?period_days=${periodDays}`,
+    {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    },
+  )
+  return readResponse(response)
+}
+
+export async function listStores() {
+  const response = await fetch(`${API_BASE_URL}/api/v1/stores`, {
+    headers: { Authorization: `Bearer ${getAccessToken()}` },
+  })
+  return readResponse(response)
+}
+
+export async function listAdminUsers() {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/users`, {
+    headers: { Authorization: `Bearer ${getAccessToken()}` },
+  })
+  return readResponse(response)
+}
+
+export async function createAdminUser(user) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/users`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(user),
+  })
+  return readResponse(response)
+}
+
+export async function updateAdminUser(userId, changes) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/users/${userId}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${getAccessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(changes),
+  })
+  return readResponse(response)
+}
+
+export async function deleteAdminUser(userId) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/users/${userId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${getAccessToken()}` },
+  })
+  return readResponse(response)
+}
+
 export async function updatePriceAlertReadStatus(alertId, isRead) {
   const response = await fetch(`${API_BASE_URL}/api/v1/alerts/${alertId}`, {
     method: 'PATCH',

@@ -82,7 +82,8 @@
 
         <!-- Users -->
         <router-link
-          to="/users"
+          v-if="currentUser?.role === 'admin'"
+          to="/dashboard/users"
           class="nav-item"
           active-class="nav-item-active"
           @click="mobileMenuOpen = false"

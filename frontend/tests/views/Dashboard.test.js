@@ -39,6 +39,40 @@ function createPriceAlerts() {
   ]
 }
 
+function createDashboardSummary() {
+  return {
+    total_products: 2,
+    monitored_stores: 2,
+    active_alerts: 1,
+    price_changes_24h: 2,
+    trend: [
+      { day: '2026-01-01', currency: 'USD', average_price: '80.00' },
+      { day: '2026-01-02', currency: 'USD', average_price: '65.00' },
+    ],
+    popular_products: [
+      {
+        id: 1,
+        name: 'Wireless Headphones',
+        product_url: 'https://www.ebay.com/itm/headphones/123456789012',
+        store_domain: 'ebay.com',
+        observation_count: 2,
+        latest_price: '65.00',
+        currency: 'USD',
+      },
+    ],
+    recent_alerts: [
+      {
+        id: 1,
+        product_name: 'Wireless Headphones',
+        price: '65.00',
+        target_price: '70.00',
+        currency: 'USD',
+        created_at: '2026-01-02T03:04:00Z',
+      },
+    ],
+  }
+}
+
 function jsonResponse(body, status = 200) {
   return {
     ok: status >= 200 && status < 300,
@@ -59,7 +93,12 @@ describe('Dashboard profile display', () => {
           first_name: 'Arafat',
           email: 'shopper@example.com',
           avatar_url: null,
+          role: 'user',
+          is_active: true,
         })
+      }
+      if (url.includes('/api/v1/dashboard/summary')) {
+        return jsonResponse(createDashboardSummary())
       }
       if (url.endsWith('/api/v1/alerts') && !options.method) {
         return jsonResponse(alerts.value)
@@ -190,5 +229,36 @@ describe('Dashboard profile display', () => {
     const wrapper = mount(DashboardHome)
 
     expect(wrapper.find('.page-header h1').text()).toBe('Good morning, Arafat!')
+  })
+
+  it('renders dashboard statistics, trend, products, and alerts from the API', async () => {
+    const wrapper = mount(DashboardHome)
+    await flushPromises()
+
+    expect(wrapper.findAll('.stat-card strong').map(item => item.text())).toEqual([
+      '2',
+      '2',
+      '1',
+      '2',
+    ])
+    expect(wrapper.find('.chart polyline').attributes('points')).toBe('0,30 700,230')
+    expect(wrapper.find('.product-row').text()).toContain('Wireless Headphones')
+    expect(wrapper.find('.product-price').text()).toBe('USD 65.00')
+    expect(wrapper.find('.alert-row').text()).toContain('reached its target price')
+  })
+
+  it('reloads dashboard aggregates when the selected period changes', async () => {
+    const wrapper = mount(DashboardHome)
+    await flushPromises()
+
+    await wrapper.find('.chart-filters select').setValue('30')
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/dashboard/summary?period_days=30'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer test-token' },
+      }),
+    )
   })
 })

@@ -5,13 +5,8 @@
     <div class="page-header">
       <div>
         <h1>Stores</h1>
-        <p>Manage the stores you're monitoring for product prices.</p>
+        <p>Stores are identified from the product URLs in your watches.</p>
       </div>
-
-      <button class="add-store-button" @click="openAddModal">
-        <span>+</span>
-        Add Store
-      </button>
     </div>
 
     <!-- Stats -->
@@ -21,8 +16,8 @@
         <div class="stat-icon">🏪</div>
 
         <div>
-          <span>Total Stores</span>
-          <strong>{{ stores.length }}</strong>
+          <span>Tracked Stores</span>
+          <strong>{{ loading || error ? '—' : stores.length }}</strong>
         </div>
       </div>
 
@@ -30,8 +25,8 @@
         <div class="stat-icon">✓</div>
 
         <div>
-          <span>Active Stores</span>
-          <strong>{{ activeStores }}</strong>
+          <span>Stores With Active Watches</span>
+          <strong>{{ loading || error ? '—' : activeStores }}</strong>
         </div>
       </div>
 
@@ -39,8 +34,8 @@
         <div class="stat-icon">📦</div>
 
         <div>
-          <span>Products Monitored</span>
-          <strong>{{ totalProducts }}</strong>
+          <span>Products Tracked</span>
+          <strong>{{ loading || error ? '—' : totalProducts }}</strong>
         </div>
       </div>
 
@@ -48,8 +43,8 @@
         <div class="stat-icon">🔄</div>
 
         <div>
-          <span>Recent Updates</span>
-          <strong>{{ recentUpdates }}</strong>
+          <span>Updated in Last 24 Hours</span>
+          <strong>{{ loading || error ? '—' : recentUpdates }}</strong>
         </div>
       </div>
 
@@ -62,7 +57,7 @@
       <div class="card-header">
         <div>
           <h2>Monitored Stores</h2>
-          <p>Stores currently connected to PriceTrack.</p>
+          <p>Each row is derived from your saved product URLs.</p>
         </div>
 
         <div class="store-count">
@@ -84,25 +79,31 @@
         </div>
 
         <select v-model="statusFilter">
-          <option value="All">All Status</option>
-          <option value="Active">Active</option>
-          <option value="Inactive">Inactive</option>
+          <option value="All">All Tracking Statuses</option>
+          <option value="Active">Active watches</option>
+          <option value="Inactive">No active watches</option>
         </select>
 
       </div>
 
+      <p v-if="error" class="page-error" role="alert">
+        {{ error }}
+        <button type="button" @click="loadStores">Retry</button>
+      </p>
+      <p v-else-if="loading" class="page-state" role="status">Loading stores...</p>
+
       <!-- Table -->
-      <div class="table-wrapper">
+      <div v-else class="table-wrapper">
 
         <table>
 
           <thead>
             <tr>
               <th>Store</th>
-              <th>Status</th>
+              <th>Tracking</th>
               <th>Products</th>
-              <th>Last Update</th>
-              <th>Actions</th>
+              <th>Automatic Checks</th>
+              <th>Last Checked</th>
             </tr>
           </thead>
 
@@ -110,7 +111,7 @@
 
             <tr
               v-for="store in filteredStores"
-              :key="store.id"
+              :key="store.domain"
             >
 
               <!-- Store -->
@@ -118,12 +119,12 @@
                 <div class="store-info">
 
                   <div class="store-logo">
-                    {{ store.name.charAt(0) }}
+                    {{ store.domain.charAt(0).toUpperCase() }}
                   </div>
 
                   <div>
-                    <strong>{{ store.name }}</strong>
-                    <span>{{ store.website }}</span>
+                    <strong>{{ store.domain }}</strong>
+                    <span>Detected from your product URLs</span>
                   </div>
 
                 </div>
@@ -133,48 +134,28 @@
               <td>
                 <span
                   class="status"
-                  :class="store.status.toLowerCase()"
+                  :class="store.active_product_count ? 'active' : 'inactive'"
                 >
                   <span class="status-dot"></span>
-                  {{ store.status }}
+                  {{ store.active_product_count ? 'Active' : 'Inactive' }}
                 </span>
               </td>
 
               <!-- Products -->
               <td>
                 <span class="product-number">
-                  {{ store.products }}
+                  {{ store.product_count }}
                 </span>
               </td>
 
-              <!-- Last Update -->
               <td>
-                <span class="last-update">
-                  {{ store.lastUpdate }}
+                <span :class="store.automatic_checks_supported ? 'supported' : 'manual-only'">
+                  {{ store.automatic_checks_supported ? 'Supported' : 'Manual only' }}
                 </span>
               </td>
 
-              <!-- Actions -->
               <td>
-                <div class="actions">
-
-                  <button
-                    class="action-button"
-                    title="Edit"
-                    @click="editStore(store)"
-                  >
-                    ✎
-                  </button>
-
-                  <button
-                    class="action-button delete"
-                    title="Delete"
-                    @click="deleteStore(store.id)"
-                  >
-                    🗑
-                  </button>
-
-                </div>
+                <span class="last-update">{{ formatLastChecked(store.last_checked_at) }}</span>
               </td>
 
             </tr>
@@ -184,8 +165,12 @@
               <td colspan="5">
                 <div class="empty-state">
                   <div>🏪</div>
-                  <h3>No stores found</h3>
-                  <p>Try changing your search or filter.</p>
+                  <h3>{{ stores.length ? 'No stores found' : 'No product stores yet' }}</h3>
+                  <p>
+                    {{ stores.length
+                      ? 'Try changing your search or filter.'
+                      : 'Add product watches to see their stores here.' }}
+                  </p>
                 </div>
               </td>
             </tr>
@@ -198,171 +183,34 @@
 
     </div>
 
-    <!-- Add/Edit Store Modal -->
-    <div
-      v-if="showModal"
-      class="modal-overlay"
-      @click.self="closeModal"
-    >
-
-      <div class="modal">
-
-        <div class="modal-header">
-          <div>
-            <h2>
-              {{ editingStore ? 'Edit Store' : 'Add Store' }}
-            </h2>
-
-            <p>
-              {{
-                editingStore
-                  ? 'Update the store information.'
-                  : 'Add a store to start monitoring prices.'
-              }}
-            </p>
-          </div>
-
-          <button
-            class="close-button"
-            @click="closeModal"
-          >
-            ×
-          </button>
-        </div>
-
-        <form @submit.prevent="saveStore">
-
-          <div class="form-group">
-            <label>Store Name</label>
-
-            <input
-              v-model="form.name"
-              type="text"
-              placeholder="e.g. Amazon"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label>Website</label>
-
-            <input
-              v-model="form.website"
-              type="text"
-              placeholder="e.g. amazon.com"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label>Status</label>
-
-            <select v-model="form.status">
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
-          </div>
-
-          <div class="modal-actions">
-
-            <button
-              type="button"
-              class="cancel-button"
-              @click="closeModal"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              class="save-button"
-            >
-              {{ editingStore ? 'Save Changes' : 'Add Store' }}
-            </button>
-
-          </div>
-
-        </form>
-
-      </div>
-
-    </div>
-
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { listStores } from '../services/api'
 
+const stores = ref([])
+const loading = ref(true)
+const error = ref('')
 const searchQuery = ref('')
 const statusFilter = ref('All')
 
-const showModal = ref(false)
-const editingStore = ref(null)
-
-const stores = ref([
-  {
-    id: 1,
-    name: 'Amazon',
-    website: 'amazon.com',
-    status: 'Active',
-    products: 18,
-    lastUpdate: '5 minutes ago'
-  },
-  {
-    id: 2,
-    name: 'Walmart',
-    website: 'walmart.com',
-    status: 'Active',
-    products: 12,
-    lastUpdate: '12 minutes ago'
-  },
-  {
-    id: 3,
-    name: 'Best Buy',
-    website: 'bestbuy.com',
-    status: 'Active',
-    products: 9,
-    lastUpdate: '25 minutes ago'
-  },
-  {
-    id: 4,
-    name: 'Target',
-    website: 'target.com',
-    status: 'Inactive',
-    products: 5,
-    lastUpdate: '2 days ago'
-  },
-  {
-    id: 5,
-    name: 'eBay',
-    website: 'ebay.com',
-    status: 'Active',
-    products: 7,
-    lastUpdate: '35 minutes ago'
-  }
-])
-
-const form = ref({
-  name: '',
-  website: '',
-  status: 'Active'
-})
+onMounted(loadStores)
 
 const filteredStores = computed(() => {
   return stores.value.filter(store => {
 
     const matchesSearch =
-      store.name
-        .toLowerCase()
-        .includes(searchQuery.value.toLowerCase()) ||
-      store.website
+      store.domain
         .toLowerCase()
         .includes(searchQuery.value.toLowerCase())
 
     const matchesStatus =
       statusFilter.value === 'All' ||
-      store.status === statusFilter.value
+      (statusFilter.value === 'Active'
+        ? store.active_product_count > 0
+        : store.active_product_count === 0)
 
     return matchesSearch && matchesStatus
   })
@@ -370,85 +218,48 @@ const filteredStores = computed(() => {
 
 const activeStores = computed(() => {
   return stores.value.filter(
-    store => store.status === 'Active'
+    store => store.active_product_count > 0
   ).length
 })
 
 const totalProducts = computed(() => {
   return stores.value.reduce(
-    (total, store) => total + store.products,
+    (total, store) => total + store.product_count,
     0
   )
 })
 
 const recentUpdates = computed(() => {
+  const since = Date.now() - 24 * 60 * 60 * 1000
   return stores.value.filter(
-    store => store.lastUpdate.includes('minute')
+    store => store.last_checked_at && new Date(store.last_checked_at).getTime() >= since
   ).length
 })
 
-function openAddModal() {
-  editingStore.value = null
-
-  form.value = {
-    name: '',
-    website: '',
-    status: 'Active'
+async function loadStores() {
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await listStores()
+    if (!Array.isArray(result)) {
+      throw new Error('The server returned an invalid store list.')
+    }
+    stores.value = result
+  } catch (requestError) {
+    error.value = requestError instanceof Error
+      ? requestError.message
+      : 'Could not load stores.'
+  } finally {
+    loading.value = false
   }
-
-  showModal.value = true
 }
 
-function editStore(store) {
-  editingStore.value = store
-
-  form.value = {
-    name: store.name,
-    website: store.website,
-    status: store.status
-  }
-
-  showModal.value = true
-}
-
-function saveStore() {
-  if (editingStore.value) {
-
-    editingStore.value.name = form.value.name
-    editingStore.value.website = form.value.website
-    editingStore.value.status = form.value.status
-
-  } else {
-
-    stores.value.push({
-      id: Date.now(),
-      name: form.value.name,
-      website: form.value.website,
-      status: form.value.status,
-      products: 0,
-      lastUpdate: 'Just now'
-    })
-
-  }
-
-  closeModal()
-}
-
-function deleteStore(id) {
-  const confirmed = window.confirm(
-    'Are you sure you want to delete this store?'
-  )
-
-  if (!confirmed) return
-
-  stores.value = stores.value.filter(
-    store => store.id !== id
-  )
-}
-
-function closeModal() {
-  showModal.value = false
-  editingStore.value = null
+function formatLastChecked(value) {
+  if (!value) return 'Never checked'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? 'Unknown'
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 </script>
 
@@ -806,6 +617,46 @@ tbody tr:hover {
 .status.inactive {
   background: #f3f4f6;
   color: #6b7280;
+}
+
+.supported,
+.manual-only {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.supported {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.manual-only {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.page-error,
+.page-state {
+  padding: 16px 20px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.page-error {
+  color: #b91c1c;
+}
+
+.page-error button {
+  margin-left: 8px;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
 }
 
 .status-dot {

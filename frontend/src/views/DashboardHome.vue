@@ -23,7 +23,7 @@
 
         <div>
           <span>Total Products</span>
-          <strong>48</strong>
+          <strong>{{ summary?.total_products ?? '—' }}</strong>
         </div>
       </div>
 
@@ -34,7 +34,7 @@
 
         <div>
           <span>Monitored Stores</span>
-          <strong>12</strong>
+          <strong>{{ summary?.monitored_stores ?? '—' }}</strong>
         </div>
       </div>
 
@@ -45,7 +45,7 @@
 
         <div>
           <span>Active Alerts</span>
-          <strong>5</strong>
+          <strong>{{ summary?.active_alerts ?? '—' }}</strong>
         </div>
       </div>
 
@@ -56,7 +56,7 @@
 
         <div>
           <span>Price Changes (24h)</span>
-          <strong>23</strong>
+          <strong>{{ summary?.price_changes_24h ?? '—' }}</strong>
         </div>
       </div>
 
@@ -71,61 +71,75 @@
         <div class="card-header">
           <div>
             <h2>Price Trends</h2>
-            <p>Average product price over time</p>
+            <p>
+              Daily average price
+              <span v-if="selectedTrendCurrency">({{ selectedTrendCurrency }})</span>
+            </p>
           </div>
 
-          <select v-model="period">
-            <option>Last 7 days</option>
-            <option>Last 30 days</option>
-            <option>Last 3 months</option>
-          </select>
+          <div class="chart-filters">
+            <select
+              v-model="periodDays"
+              aria-label="Price trend period"
+              @change="loadSummary"
+            >
+              <option :value="7">Last 7 days</option>
+              <option :value="30">Last 30 days</option>
+              <option :value="90">Last 3 months</option>
+            </select>
+            <select
+              v-if="trendCurrencies.length > 1"
+              v-model="selectedTrendCurrency"
+              aria-label="Price trend currency"
+            >
+              <option v-for="currency in trendCurrencies" :key="currency" :value="currency">
+                {{ currency }}
+              </option>
+            </select>
+          </div>
         </div>
 
-        <div class="chart">
-
+        <p v-if="loading" class="dashboard-state" role="status">Loading dashboard data...</p>
+        <p v-else-if="error" class="dashboard-state is-error" role="alert">
+          {{ error }}
+          <button type="button" @click="loadSummary">Retry</button>
+        </p>
+        <div v-else-if="chartPoints" class="chart">
           <svg
             viewBox="0 0 700 260"
             preserveAspectRatio="none"
+            role="img"
+            :aria-label="`${selectedTrendCurrency} average product prices over time`"
           >
-
             <line x1="0" y1="40" x2="700" y2="40" />
             <line x1="0" y1="90" x2="700" y2="90" />
             <line x1="0" y1="140" x2="700" y2="140" />
             <line x1="0" y1="190" x2="700" y2="190" />
             <line x1="0" y1="240" x2="700" y2="240" />
-
             <polyline
-              points="
-                0,180
-                70,155
-                140,170
-                210,120
-                280,135
-                350,95
-                420,110
-                490,70
-                560,90
-                630,55
-                700,75
-              "
+              :points="chartPoints"
               fill="none"
               stroke="currentColor"
-              stroke-width="3"
+              stroke-width="4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
             />
-
+            <circle
+              v-for="(point, index) in chartCoordinates"
+              :key="index"
+              :cx="point.x"
+              :cy="point.y"
+              r="4"
+            />
           </svg>
-
           <div class="chart-labels">
-            <span>Mon</span>
-            <span>Tue</span>
-            <span>Wed</span>
-            <span>Thu</span>
-            <span>Fri</span>
-            <span>Sat</span>
-            <span>Sun</span>
+            <span>{{ trendPoints[0] ? formatShortDate(trendPoints[0].day) : '' }}</span>
+            <span v-if="trendPoints.length > 1">
+              {{ formatShortDate(trendPoints[trendPoints.length - 1].day) }}
+            </span>
           </div>
-
         </div>
+        <p v-else class="dashboard-state">No saved price checks for this period yet.</p>
       </div>
 
       <!-- Popular Products -->
@@ -133,8 +147,8 @@
 
         <div class="card-header">
           <div>
-            <h2>Popular Products</h2>
-            <p>Most monitored products</p>
+            <h2>Most Checked Products</h2>
+            <p>Your products with the most saved price checks</p>
           </div>
 
           <router-link to="/dashboard/products">
@@ -142,35 +156,34 @@
           </router-link>
         </div>
 
-        <div class="product-list">
-
+        <p v-if="loading" class="dashboard-state" role="status">Loading products...</p>
+        <p v-else-if="!summary?.popular_products.length" class="dashboard-state">
+          No product watches yet.
+        </p>
+        <div v-else class="product-list">
           <div
-            v-for="product in products"
+            v-for="product in summary.popular_products"
             :key="product.id"
             class="product-row"
           >
-
             <div class="product-info">
-
               <div class="product-image">
                 {{ product.name.charAt(0) }}
               </div>
-
               <div>
-                <strong>{{ product.name }}</strong>
-                <span>{{ product.store }}</span>
+                <a :href="product.product_url" target="_blank" rel="noopener noreferrer">
+                  {{ product.name }}
+                </a>
+                <span>{{ product.store_domain }} · {{ product.observation_count }} checks</span>
               </div>
-
             </div>
-
             <strong class="product-price">
-              ${{ product.price }}
+              {{ product.latest_price === null
+                ? 'No price yet'
+                : formatPrice(product.latest_price, product.currency) }}
             </strong>
-
           </div>
-
         </div>
-
       </div>
 
     </div>
@@ -191,25 +204,26 @@
 
       <div class="alerts-list">
 
+        <p v-if="loading" class="dashboard-state" role="status">Loading alerts...</p>
+        <p v-else-if="!summary?.recent_alerts.length" class="dashboard-state">
+          No alerts yet.
+        </p>
         <div
-          v-for="alert in alerts"
+          v-else
+          v-for="alert in summary.recent_alerts"
           :key="alert.id"
           class="alert-row"
         >
-
           <div class="alert-icon">
             🔔
           </div>
-
           <div class="alert-content">
-            <strong>{{ alert.title }}</strong>
-            <span>{{ alert.time }}</span>
+            <strong>{{ alert.product_name }} reached its target price</strong>
+            <span>{{ formatDate(alert.created_at) }}</span>
           </div>
-
           <strong class="alert-price">
-            {{ alert.price }}
+            {{ formatPrice(alert.price, alert.currency) }}
           </strong>
-
         </div>
 
       </div>
@@ -220,59 +234,42 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { currentUser } from '../services/api'
+import { computed, onMounted, ref } from 'vue'
+import { currentUser, loadDashboardSummary } from '../services/api'
 
-const period = ref('Last 7 days')
+const periodDays = ref(7)
+const summary = ref(null)
+const loading = ref(true)
+const error = ref('')
+const selectedTrendCurrency = ref('')
 const firstName = computed(() => currentUser.value?.first_name || 'there')
+let requestId = 0
+const trendCurrencies = computed(() =>
+  [...new Set((summary.value?.trend ?? []).map(point => point.currency))].sort(),
+)
+const trendPoints = computed(() =>
+  (summary.value?.trend ?? [])
+    .filter(point => point.currency === selectedTrendCurrency.value)
+    .sort((left, right) => left.day.localeCompare(right.day)),
+)
+const chartCoordinates = computed(() => {
+  const prices = trendPoints.value.map(point => Number(point.average_price))
+  if (!prices.length) return []
 
-const products = [
-  {
-    id: 1,
-    name: 'iPhone 15 Pro',
-    store: 'Amazon',
-    price: '999'
-  },
-  {
-    id: 2,
-    name: 'Samsung Galaxy S24',
-    store: 'Best Buy',
-    price: '799'
-  },
-  {
-    id: 3,
-    name: 'MacBook Air M3',
-    store: 'Amazon',
-    price: '1,099'
-  },
-  {
-    id: 4,
-    name: 'Sony WH-1000XM5',
-    store: 'Walmart',
-    price: '349'
-  }
-]
-
-const alerts = [
-  {
-    id: 1,
-    title: 'iPhone 15 Pro price dropped',
-    time: '10 minutes ago',
-    price: '-$50'
-  },
-  {
-    id: 2,
-    title: 'Samsung Galaxy S24 price changed',
-    time: '1 hour ago',
-    price: '+$20'
-  },
-  {
-    id: 3,
-    title: 'MacBook Air M3 reached target price',
-    time: '3 hours ago',
-    price: '-$100'
-  }
-]
+  const minimum = Math.min(...prices)
+  const maximum = Math.max(...prices)
+  const range = maximum - minimum || Math.max(maximum * 0.02, 1)
+  return prices
+    .map((price, index) => ({
+      x: prices.length === 1 ? 350 : (index / (prices.length - 1)) * 700,
+      y: 230 - ((price - minimum) / range) * 200,
+    }))
+})
+const chartPoints = computed(() =>
+  chartCoordinates.value
+    .map(point => `${point.x},${point.y}`)
+    .join(' '),
+)
 
 const currentDate = computed(() => {
   return new Date().toLocaleDateString('en-US', {
@@ -282,6 +279,48 @@ const currentDate = computed(() => {
     day: 'numeric'
   })
 })
+
+onMounted(loadSummary)
+
+async function loadSummary() {
+  const currentRequestId = ++requestId
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await loadDashboardSummary(periodDays.value)
+    if (currentRequestId !== requestId) return
+    summary.value = result
+    if (!trendCurrencies.value.includes(selectedTrendCurrency.value)) {
+      selectedTrendCurrency.value = trendCurrencies.value[0] ?? ''
+    }
+  } catch (requestError) {
+    if (currentRequestId !== requestId) return
+    error.value = requestError instanceof Error
+      ? requestError.message
+      : 'Could not load dashboard data.'
+    summary.value = null
+  } finally {
+    if (currentRequestId === requestId) loading.value = false
+  }
+}
+
+function formatPrice(price, currency) {
+  return `${currency} ${Number(price).toFixed(2)}`
+}
+
+function formatShortDate(value) {
+  const date = new Date(`${value}T00:00:00`)
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date)
+}
+
+function formatDate(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? 'Unknown date'
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
 </script>
 
 <style scoped>
@@ -467,6 +506,47 @@ const currentDate = computed(() => {
 }
 
 .chart polyline {
+  color: #2563eb;
+}
+
+.chart circle {
+  fill: #2563eb;
+}
+
+.chart-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.dashboard-state {
+  padding: 18px 0;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.dashboard-state.is-error {
+  color: #b91c1c;
+}
+
+.dashboard-state button {
+  margin-left: 8px;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.product-info a {
+  display: block;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.product-info a:hover {
   color: #2563eb;
 }
 

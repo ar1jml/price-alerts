@@ -46,14 +46,9 @@ const routes = [
         component: DashboardHome
       },
       {
-  path: '/users',
-  name: 'Users',
-  component: Users
-},
-{
-  path: '/dashboard/settings',
-  component: Settings
-},
+        path: '/dashboard/settings',
+        component: Settings
+      },
       // Products
       {
         path: 'products',
@@ -68,10 +63,15 @@ const routes = [
         component: Stores
       },
       {
-  path: '/price-history',
-  name: 'PriceHistory',
-  component: PriceHistory
-},
+        path: 'users',
+        name: 'Users',
+        component: Users
+      },
+      {
+        path: '/price-history',
+        name: 'PriceHistory',
+        component: PriceHistory
+      },
 
       // Alerts
       {

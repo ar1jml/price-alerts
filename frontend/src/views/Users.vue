@@ -5,10 +5,10 @@
     <div class="page-header">
       <div>
         <h1>Users</h1>
-        <p>Manage users and their access to PriceTrack.</p>
+        <p>Manage registered accounts and their access to PriceTrack.</p>
       </div>
 
-      <button class="add-user-btn" @click="openAddUser">
+      <button class="add-user-btn" :disabled="loading" @click="openAddUser">
         + Add User
       </button>
     </div>
@@ -17,22 +17,22 @@
     <div class="stats-grid">
       <div class="stat-card">
         <span>Total Users</span>
-        <strong>{{ users.length }}</strong>
+        <strong>{{ loading || error ? '—' : users.length }}</strong>
       </div>
 
       <div class="stat-card">
         <span>Active Users</span>
-        <strong>{{ activeUsers }}</strong>
+        <strong>{{ loading || error ? '—' : activeUsers }}</strong>
       </div>
 
       <div class="stat-card">
         <span>Administrators</span>
-        <strong>{{ adminUsers }}</strong>
+        <strong>{{ loading || error ? '—' : adminUsers }}</strong>
       </div>
 
       <div class="stat-card">
         <span>Inactive Users</span>
-        <strong>{{ inactiveUsers }}</strong>
+        <strong>{{ loading || error ? '—' : inactiveUsers }}</strong>
       </div>
     </div>
 
@@ -54,8 +54,8 @@
 
         <select v-model="roleFilter">
           <option value="all">All Roles</option>
-          <option value="Admin">Admin</option>
-          <option value="User">User</option>
+          <option value="admin">Admin</option>
+          <option value="user">User</option>
         </select>
 
         <select v-model="statusFilter">
@@ -93,11 +93,11 @@
                 <div class="user-info">
 
                   <div class="avatar">
-                    {{ getInitials(user.name) }}
+                    {{ getInitials(user.first_name) }}
                   </div>
 
                   <div>
-                    <strong>{{ user.name }}</strong>
+                    <strong>{{ user.first_name || 'Unnamed user' }}</strong>
                   </div>
 
                 </div>
@@ -111,10 +111,10 @@
                 <span
                   :class="[
                     'role-badge',
-                    user.role.toLowerCase()
+                    user.role
                   ]"
                 >
-                  {{ user.role }}
+                  {{ roleLabel(user.role) }}
                 </span>
               </td>
 
@@ -122,16 +122,16 @@
                 <span
                   :class="[
                     'status-badge',
-                    user.status.toLowerCase()
+                    user.is_active ? 'active' : 'inactive'
                   ]"
                 >
                   <span class="status-dot"></span>
-                  {{ user.status }}
+                  {{ user.is_active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
 
               <td>
-                {{ user.joined }}
+                {{ formatDate(user.created_at) }}
               </td>
 
               <td>
@@ -140,6 +140,7 @@
                   <button
                     class="action-btn"
                     @click="editUser(user)"
+                    :disabled="saving"
                   >
                     Edit
                   </button>
@@ -147,8 +148,10 @@
                   <button
                     class="delete-btn"
                     @click="deleteUser(user.id)"
+                    :disabled="saving || user.id === currentUser?.id"
+                    :title="user.id === currentUser?.id ? 'You cannot delete your own account here.' : ''"
                   >
-                    Delete
+                    {{ user.id === currentUser?.id ? 'You' : 'Delete' }}
                   </button>
 
                 </div>
@@ -156,7 +159,7 @@
 
             </tr>
 
-            <tr v-if="filteredUsers.length === 0">
+            <tr v-if="!loading && !error && filteredUsers.length === 0">
               <td colspan="6" class="empty-state">
                 No users found.
               </td>
@@ -168,6 +171,10 @@
 
       </div>
 
+      <p v-if="loading" class="page-state" role="status">Loading users...</p>
+      <p v-if="error" class="page-error" role="alert">{{ error }}</p>
+      <p v-if="successMessage" class="page-success" role="status">{{ successMessage }}</p>
+
     </div>
 
     <!-- Add / Edit Modal -->
@@ -177,11 +184,11 @@
       @click.self="closeModal"
     >
 
-      <div class="modal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="user-form-title">
 
         <div class="modal-header">
           <div>
-            <h2>
+            <h2 id="user-form-title">
               {{ editingUser ? 'Edit User' : 'Add User' }}
             </h2>
 
@@ -195,6 +202,7 @@
           </div>
 
           <button
+            type="button"
             class="close-btn"
             @click="closeModal"
           >
@@ -204,11 +212,14 @@
 
         <form @submit.prevent="saveUser">
 
+          <p v-if="formError" class="page-error" role="alert">{{ formError }}</p>
+
           <div class="form-group">
-            <label>Name</label>
+            <label for="user-name">Name</label>
 
             <input
-              v-model="form.name"
+              id="user-name"
+              v-model="form.first_name"
               type="text"
               placeholder="Enter full name"
               required
@@ -216,12 +227,26 @@
           </div>
 
           <div class="form-group">
-            <label>Email</label>
+            <label for="user-email">Email</label>
 
             <input
+              id="user-email"
               v-model="form.email"
               type="email"
               placeholder="Enter email address"
+              required
+            />
+          </div>
+
+          <div v-if="!editingUser" class="form-group">
+            <label for="user-password">Initial Password</label>
+            <input
+              id="user-password"
+              v-model="form.password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              autocomplete="new-password"
               required
             />
           </div>
@@ -232,17 +257,17 @@
               <label>Role</label>
 
               <select v-model="form.role">
-                <option value="User">User</option>
-                <option value="Admin">Admin</option>
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
               </select>
             </div>
 
             <div class="form-group">
               <label>Status</label>
 
-              <select v-model="form.status">
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
+              <select v-model="form.is_active">
+                <option :value="true">Active</option>
+                <option :value="false">Inactive</option>
               </select>
             </div>
 
@@ -254,6 +279,7 @@
               type="button"
               class="cancel-btn"
               @click="closeModal"
+              :disabled="saving"
             >
               Cancel
             </button>
@@ -261,8 +287,9 @@
             <button
               type="submit"
               class="save-btn"
+              :disabled="saving"
             >
-              {{ editingUser ? 'Save Changes' : 'Add User' }}
+              {{ saving ? 'Saving...' : editingUser ? 'Save Changes' : 'Add User' }}
             </button>
 
           </div>
@@ -277,62 +304,42 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import {
+  createAdminUser,
+  currentUser,
+  deleteAdminUser,
+  listAdminUsers,
+  updateAdminUser,
+} from '../services/api'
 
+const users = ref([])
+const loading = ref(true)
+const saving = ref(false)
+const error = ref('')
+const formError = ref('')
+const successMessage = ref('')
 const searchQuery = ref('')
 const roleFilter = ref('all')
 const statusFilter = ref('all')
-
 const showModal = ref(false)
 const editingUser = ref(null)
 
-const users = ref([
-  {
-    id: 1,
-    name: 'John Doe',
-    email: 'john@example.com',
-    role: 'Admin',
-    status: 'Active',
-    joined: 'Sep 01, 2026'
-  },
-  {
-    id: 2,
-    name: 'Sara Ali',
-    email: 'sara@example.com',
-    role: 'User',
-    status: 'Active',
-    joined: 'Sep 03, 2026'
-  },
-  {
-    id: 3,
-    name: 'Michael John',
-    email: 'michael@example.com',
-    role: 'User',
-    status: 'Inactive',
-    joined: 'Aug 28, 2026'
-  },
-  {
-    id: 4,
-    name: 'David Smith',
-    email: 'david@example.com',
-    role: 'User',
-    status: 'Active',
-    joined: 'Aug 25, 2026'
-  }
-])
-
 const form = reactive({
-  name: '',
+  first_name: '',
   email: '',
-  role: 'User',
-  status: 'Active'
+  password: '',
+  role: 'user',
+  is_active: true,
 })
+
+onMounted(loadUsers)
 
 const filteredUsers = computed(() => {
   return users.value.filter(user => {
 
     const matchesSearch =
-      user.name.toLowerCase().includes(
+      (user.first_name ?? '').toLowerCase().includes(
         searchQuery.value.toLowerCase()
       ) ||
       user.email.toLowerCase().includes(
@@ -345,7 +352,7 @@ const filteredUsers = computed(() => {
 
     const matchesStatus =
       statusFilter.value === 'all' ||
-      user.status === statusFilter.value
+      (statusFilter.value === 'Active' ? user.is_active : !user.is_active)
 
     return (
       matchesSearch &&
@@ -357,24 +364,24 @@ const filteredUsers = computed(() => {
 
 const activeUsers = computed(() =>
   users.value.filter(
-    user => user.status === 'Active'
+    user => user.is_active
   ).length
 )
 
 const inactiveUsers = computed(() =>
   users.value.filter(
-    user => user.status === 'Inactive'
+    user => !user.is_active
   ).length
 )
 
 const adminUsers = computed(() =>
   users.value.filter(
-    user => user.role === 'Admin'
+    user => user.role === 'admin'
   ).length
 )
 
 function getInitials(name) {
-  return name
+  return (name ?? '')
     .split(' ')
     .map(word => word[0])
     .join('')
@@ -384,78 +391,109 @@ function getInitials(name) {
 
 function openAddUser() {
   editingUser.value = null
-
-  form.name = ''
+  form.first_name = ''
   form.email = ''
-  form.role = 'User'
-  form.status = 'Active'
-
+  form.password = ''
+  form.role = 'user'
+  form.is_active = true
+  formError.value = ''
   showModal.value = true
 }
 
 function editUser(user) {
   editingUser.value = user
-
-  form.name = user.name
+  form.first_name = user.first_name ?? ''
   form.email = user.email
+  form.password = ''
   form.role = user.role
-  form.status = user.status
-
+  form.is_active = user.is_active
+  formError.value = ''
   showModal.value = true
 }
 
-function saveUser() {
-
-  if (editingUser.value) {
-
-    Object.assign(
-      editingUser.value,
-      {
-        name: form.name,
-        email: form.email,
-        role: form.role,
-        status: form.status
-      }
-    )
-
-  } else {
-
-    users.value.push({
-      id: Date.now(),
-      name: form.name,
-      email: form.email,
-      role: form.role,
-      status: form.status,
-      joined: new Date().toLocaleDateString(
-        'en-US',
-        {
-          month: 'short',
-          day: '2-digit',
-          year: 'numeric'
-        }
-      )
-    })
-
+async function loadUsers() {
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await listAdminUsers()
+    if (!Array.isArray(result)) {
+      throw new Error('The server returned an invalid user list.')
+    }
+    users.value = result
+    return true
+  } catch (requestError) {
+    error.value = requestError instanceof Error
+      ? requestError.message
+      : 'Could not load users.'
+    return false
+  } finally {
+    loading.value = false
   }
-
-  closeModal()
 }
 
-function deleteUser(id) {
-  const confirmed = window.confirm(
-    'Are you sure you want to delete this user?'
-  )
+async function saveUser() {
+  formError.value = ''
+  successMessage.value = ''
+  saving.value = true
+  try {
+    const changes = {
+      first_name: form.first_name.trim(),
+      email: form.email.trim(),
+      role: form.role,
+      is_active: form.is_active,
+    }
+    const savedUser = editingUser.value
+      ? await updateAdminUser(editingUser.value.id, changes)
+      : await createAdminUser({ ...changes, password: form.password })
+    if (savedUser.id === currentUser.value?.id) {
+      currentUser.value = savedUser
+    }
+    showModal.value = false
+    editingUser.value = null
+    if (await loadUsers()) successMessage.value = 'User saved.'
+  } catch (requestError) {
+    formError.value = requestError instanceof Error
+      ? requestError.message
+      : 'Could not save this user.'
+  } finally {
+    saving.value = false
+  }
+}
 
-  if (!confirmed) return
+async function deleteUser(userId) {
+  if (!window.confirm('Are you sure you want to delete this user?')) return
 
-  users.value = users.value.filter(
-    user => user.id !== id
-  )
+  error.value = ''
+  successMessage.value = ''
+  saving.value = true
+  try {
+    await deleteAdminUser(userId)
+    if (await loadUsers()) successMessage.value = 'User deleted.'
+  } catch (requestError) {
+    error.value = requestError instanceof Error
+      ? requestError.message
+      : 'Could not delete this user.'
+  } finally {
+    saving.value = false
+  }
 }
 
 function closeModal() {
+  if (saving.value) return
   showModal.value = false
   editingUser.value = null
+  formError.value = ''
+}
+
+function roleLabel(role) {
+  return role === 'admin' ? 'Admin' : 'User'
+}
+
+function formatDate(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? 'Unknown'
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
 }
 </script>
 
@@ -504,6 +542,34 @@ function closeModal() {
 
 .add-user-btn:hover {
   background: #1d4ed8;
+}
+
+.add-user-btn:disabled,
+.action-btn:disabled,
+.delete-btn:disabled,
+.save-btn:disabled,
+.cancel-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.page-state,
+.page-error,
+.page-success {
+  padding: 16px 20px;
+  font-size: 14px;
+}
+
+.page-state {
+  color: #64748b;
+}
+
+.page-error {
+  color: #b91c1c;
+}
+
+.page-success {
+  color: #047857;
 }
 
 /* Stats */
