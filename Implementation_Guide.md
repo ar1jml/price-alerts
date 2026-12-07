@@ -146,7 +146,7 @@ Send the image as the `file` form field. The response includes the updated user 
 
 ### Product watches and eBay price checks
 
-Signed-in users can create, edit, pause, resume, list, and delete their own product watches. Product watch URLs must be eBay US URLs for manual price checks.
+Signed-in users can create, edit, pause, resume, list, and delete their own product watches using URLs from any store. Manual price checks currently support eBay US listings only; other stores can be saved but cannot be checked automatically until a provider is added.
 
 Request a price check:
 
@@ -162,7 +162,7 @@ GET /api/v1/watches/{watch_id}/price-history
 Authorization: Bearer <access_token>
 ```
 
-Manual checks and price history are available from the Products and Price History pages. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Configured email and browser push notifications are delivered for target-price alerts.
+Manual checks and price history are available from the Products and Price History pages. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Email and browser push delivery code is available, but requires credentials and end-to-end verification before relying on it in production.
 
 For an existing database, apply the SQL files in `backend/migrations/` in numeric order. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`; administrator management also requires `0009_add_user_roles_and_active_status.sql`.
 
