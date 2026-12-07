@@ -9,7 +9,11 @@ from app.db.base import Base
 from app.models.price_observation import PriceObservation
 from app.models.product_watch import ProductWatch
 from app.models.user import User
-from app.services.ebay_price_provider import EbayPrice, EbayUnavailableError
+from app.services.ebay_price_provider import (
+    EbayPrice,
+    EbayUnavailableError,
+    UnsupportedStoreError,
+)
 from app.tasks.run_price_checks import run_price_checks_once
 
 
@@ -45,6 +49,14 @@ def worker_session_factory():
                     currency="USD",
                     is_active=False,
                 ),
+                ProductWatch(
+                    user_id=user.id,
+                    name="Unsupported store product",
+                    product_url="https://shop.example/item/345678901234",
+                    target_price=Decimal("10.00"),
+                    currency="USD",
+                    is_active=True,
+                ),
             ]
         )
         db.commit()
@@ -60,6 +72,8 @@ def test_worker_checks_active_watches_and_skips_paused(
     monkeypatch,
 ):
     def fake_fetch_price(url):
+        if "shop.example" in url:
+            raise UnsupportedStoreError("Unsupported store")
         assert url.endswith("/headphones/123456789012")
         return EbayPrice(amount=Decimal("65.50"), currency="USD")
 
@@ -72,7 +86,7 @@ def test_worker_checks_active_watches_and_skips_paused(
 
     assert summary.checked == 1
     assert summary.failed == 0
-    assert summary.skipped == 0
+    assert summary.skipped == 1
     with worker_session_factory() as db:
         observations = db.scalars(select(PriceObservation)).all()
     assert len(observations) == 1
@@ -85,6 +99,8 @@ def test_worker_records_and_reports_provider_failures(
     caplog,
 ):
     def fail_fetch_price(url):
+        if "shop.example" in url:
+            raise UnsupportedStoreError("Unsupported store")
         assert url.endswith("/headphones/123456789012")
         raise EbayUnavailableError("eBay API is unavailable")
 
@@ -97,4 +113,5 @@ def test_worker_records_and_reports_provider_failures(
 
     assert summary.checked == 0
     assert summary.failed == 1
+    assert summary.skipped == 1
     assert "Price check failed for watch" in caplog.text
