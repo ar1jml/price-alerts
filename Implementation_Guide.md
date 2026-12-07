@@ -1,6 +1,6 @@
 # Price Alerts — Implementation Guide
 
-This guide covers the current local development setup. Product watch management and manual eBay US price checks are implemented; recurring scheduling and notifications still require additional setup or development.
+This guide covers the current local development setup. Product watches, eBay US price checks, price history, and notifications are implemented. The API does not start a scheduler; run the one-shot worker from a single external scheduler.
 
 ## Prerequisites
 
@@ -35,7 +35,6 @@ DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/price_ale
 JWT_SECRET_KEY=<generate-a-unique-random-value>
 EBAY_CLIENT_ID=<eBay-production-app-client-id>
 EBAY_CLIENT_SECRET=<eBay-production-app-client-secret>
-PRICE_CHECK_INTERVAL_SECONDS=7200
 SMTP_HOST=<smtp-host>
 SMTP_PORT=587
 SMTP_USERNAME=<smtp-username>
@@ -154,7 +153,7 @@ GET /api/v1/watches/{watch_id}/price-history
 Authorization: Bearer <access_token>
 ```
 
-Manual checks and price history are available from the Products page. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Configured email and browser push notifications are delivered for target-price alerts. A dedicated price-history chart page remains planned.
+Manual checks and price history are available from the Products and Price History pages. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Configured email and browser push notifications are delivered for target-price alerts.
 
 For an existing database, apply the SQL files in `backend/migrations/` in numeric order after the earlier migrations. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`.
 
@@ -180,7 +179,7 @@ Run one batch manually from the backend directory:
 python -m app.tasks.run_price_checks
 ```
 
-For automatic checks, create a Windows Task Scheduler task that runs this command every 2 hours. Set the working directory to `backend` and configure the task not to start a second instance while one is already running. In deployment, schedule the same command with the platform's cron or job scheduler.
+The API deliberately does not run scheduled jobs in its lifespan. Schedule this command every 2 hours using exactly one scheduler for the deployment. On Windows Task Scheduler, set the program to the project's Python executable, arguments to `-m app.tasks.run_price_checks`, start-in directory to `backend`, and set **If the task is already running** to **Do not start a new instance**. In deployment, use one cron/job-scheduler entry with overlap prevention. Do not schedule one copy per API worker or replica.
 
 ## 4. Run backend tests
 
