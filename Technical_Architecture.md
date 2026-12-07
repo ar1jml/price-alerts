@@ -2,7 +2,7 @@
 
 ## 1. Current status
 
-The backend implements account management, secure password reset, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, and email/browser-push delivery. The Products, Price History, and Alerts views use the API. A one-shot worker is scheduled externally; other dashboard views remain prototypes.
+The backend implements account management, secure password reset, role-protected administrator user management, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, dashboard summaries, derived store summaries, and email/browser-push delivery. The Dashboard, Products, Stores, Price History, and Alerts views use authenticated API data. A one-shot worker is scheduled externally.
 
 ## 2. Current system
 
@@ -13,6 +13,8 @@ flowchart LR
     API["FastAPI<br/>/api/v1"]
     Schema["Pydantic schemas"]
     Service["Auth, watch, price-check<br/>and alert services"]
+    Dashboard["Dashboard and store summary API"]
+    Admin["Admin-only user API"]
     Provider["eBay Browse API"]
     Scheduler["Single external scheduler<br/>every 2 hours, no overlap"]
     Worker["One-shot price-check worker"]
@@ -23,6 +25,8 @@ flowchart LR
     Client --> API
     API --> Schema
     API --> Service
+    API --> Dashboard
+    API --> Admin
     Service --> Provider
     Service --> DBSession
     DBSession --> DB
@@ -35,6 +39,8 @@ flowchart LR
 - `app/main.py` creates the FastAPI application, registers API routers under `/api/v1`, and creates ORM tables during application startup.
 - `app/api/auth.py` maps HTTP requests to registration and login operations and translates expected failures into HTTP responses.
 - `app/api/product_watches.py`, `app/api/price_checks.py`, and `app/api/price_alerts.py` expose authenticated watch, price-check, history, and alert operations.
+- `app/api/dashboard.py` exposes per-user dashboard aggregates and a read-only store list derived from the user's saved product URLs.
+- `app/api/admin_users.py` exposes account CRUD only to active administrators. `app/tasks/bootstrap_admin.py` promotes the configured `ADMIN_EMAIL` account after the operator registers it.
 - `app/schemas/auth.py` validates request data and defines response shapes.
 - `app/services/` contains authentication, product-watch, eBay price-check, and alert business logic.
 - `app/repositories/` contains product-watch, price-observation, and price-alert persistence queries.
@@ -87,4 +93,4 @@ Product watches belong to users, and price observations belong to watches. A pri
 
 ## 7. Planned architecture extensions
 
-Remaining extensions include additional store providers and live verification of configured eBay, email, and browser-push delivery. The eBay integration supports eBay US only.
+Remaining extensions include additional store providers, production scheduler configuration, and live verification of configured eBay, email, and browser-push delivery. The eBay integration supports eBay US only.

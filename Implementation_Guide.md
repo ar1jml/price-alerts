@@ -33,6 +33,7 @@ For the frontend, copy `frontend/.env.example` to `frontend/.env` and set `VITE_
 ```dotenv
 DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/price_alerts
 JWT_SECRET_KEY=<generate-a-unique-random-value>
+ADMIN_EMAIL=<email-for-the-first-administrator>
 EBAY_CLIENT_ID=<eBay-production-app-client-id>
 EBAY_CLIENT_SECRET=<eBay-production-app-client-secret>
 SMTP_HOST=<smtp-host>
@@ -57,7 +58,15 @@ Replace the database URL placeholders with credentials for your local PostgreSQL
 
 Create a production application in the eBay Developer Program and set its Client ID and Client Secret in `backend/.env`. The price-check API uses eBay US; never commit these credentials.
 
-For an existing database, apply the SQL files in `backend/migrations/` in order before starting the updated API. Local avatar files are stored under `backend/uploads/avatars/` and served by the API. This local filesystem storage is intended for development; use durable object storage when deploying, since local app files may not persist across deployments or instances.
+For an existing database, apply the SQL files in `backend/migrations/` in order before starting the updated API. Migration `0009_add_user_roles_and_active_status.sql` adds the account role and active state used by administrator management.
+
+To bootstrap the first administrator, register the intended account normally, set `ADMIN_EMAIL` to that account's address in `backend/.env`, then run this command from `backend`:
+
+```powershell
+python -m app.tasks.bootstrap_admin
+```
+
+The command promotes only the existing account matching `ADMIN_EMAIL`; public registration never grants administrator access. Keep database and environment access restricted. Local avatar files are stored under `backend/uploads/avatars/` and served by the API. This local filesystem storage is intended for development; use durable object storage when deploying, since local app files may not persist across deployments or instances.
 
 ## 3. Start the backend
 
@@ -155,7 +164,7 @@ Authorization: Bearer <access_token>
 
 Manual checks and price history are available from the Products and Price History pages. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Configured email and browser push notifications are delivered for target-price alerts.
 
-For an existing database, apply the SQL files in `backend/migrations/` in numeric order after the earlier migrations. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`.
+For an existing database, apply the SQL files in `backend/migrations/` in numeric order. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`; administrator management also requires `0009_add_user_roles_and_active_status.sql`.
 
 The alerts API is authenticated:
 

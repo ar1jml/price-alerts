@@ -39,6 +39,9 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 | Process active watches in a scheduled worker | Worker implemented; deployment scheduler configuration remains |
 | Create and manage in-app alerts when a price reaches its target | Implemented |
 | Send email or push notifications | Implemented; live delivery verification required |
+| Show dashboard statistics, product trends, products, and recent alerts from user data | Implemented |
+| Derive a user's monitored stores from product URLs | Implemented |
+| Restrict user administration to administrators | Implemented; first administrator bootstrap required |
 
 ## 5. Functional requirements
 
@@ -60,6 +63,9 @@ Price Alerts is an informational tool. It does not purchase products on a user's
 - Users may save product URLs from any store. Automatic price checks support eBay US; unsupported stores remain manual-only and return a validation error when checked.
 - A one-shot scheduled worker is implemented; recurring scheduling is configured by deployment.
 - Users can review saved price history and charts on the Price History page. **Implemented.**
+- Dashboard aggregates are limited to the signed-in user's watches, observations, and alerts. **Implemented.**
+- The Stores page lists normalized domains found in the signed-in user's watches and indicates provider support. **Implemented; read-only by design.**
+- Administrators can create, update, deactivate, and delete accounts. **Implemented; admin role bootstrap and API authorization required.**
 
 ### Price history and notifications
 
