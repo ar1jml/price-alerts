@@ -12,6 +12,7 @@ from app.services.ebay_price_provider import (
     EbayConfigurationError,
     EbayListingNotFoundError,
     EbayPriceProviderError,
+    UnsupportedStoreError,
 )
 from app.services.price_check_service import (
     PriceCurrencyMismatchError,
@@ -60,6 +61,11 @@ def create_price_check(
             detail=str(error),
         ) from error
     except PriceCurrencyMismatchError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(error),
+        ) from error
+    except UnsupportedStoreError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(error),
