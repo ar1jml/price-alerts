@@ -4,10 +4,12 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import TypeAlias
 
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, engine
 from app.repositories.product_watch_repository import list_active_product_watches
 from app.services.ebay_price_provider import EbayPriceProviderError, UnsupportedStoreError
 from app.services.price_check_service import (
@@ -19,6 +21,7 @@ from app.services.price_check_service import (
 
 logger = logging.getLogger(__name__)
 SessionFactory: TypeAlias = sessionmaker[Session]
+PRICE_CHECK_ADVISORY_LOCK_ID = 0x505249434543484B
 
 
 @dataclass
@@ -26,6 +29,7 @@ class CheckRunSummary:
     checked: int = 0
     failed: int = 0
     skipped: int = 0
+    already_running: bool = False
 
 
 def run_price_checks_once(
@@ -83,6 +87,34 @@ def run_price_checks_once(
     return summary
 
 
+def run_price_checks_with_advisory_lock(
+    database_engine: Engine,
+    session_factory: SessionFactory = SessionLocal,
+) -> CheckRunSummary:
+    if database_engine.dialect.name != "postgresql":
+        raise RuntimeError("Price-check overlap protection requires PostgreSQL")
+
+    with database_engine.connect() as lock_connection:
+        lock_acquired = lock_connection.scalar(
+            text("SELECT pg_try_advisory_lock(:lock_id)"),
+            {"lock_id": PRICE_CHECK_ADVISORY_LOCK_ID},
+        )
+        if not lock_acquired:
+            logger.info("Skipping price-check run because another run is active")
+            return CheckRunSummary(already_running=True)
+
+        try:
+            return run_price_checks_once(session_factory)
+        finally:
+            lock_released = lock_connection.scalar(
+                text("SELECT pg_advisory_unlock(:lock_id)"),
+                {"lock_id": PRICE_CHECK_ADVISORY_LOCK_ID},
+            )
+            if not lock_released:
+                lock_connection.invalidate()
+                raise RuntimeError("Failed to release the price-check advisory lock")
+
+
 def configure_logging() -> None:
     backend_directory = Path(__file__).resolve().parents[2]
     log_directory = backend_directory / "logs"
@@ -103,7 +135,7 @@ def configure_logging() -> None:
 
 def main() -> int:
     configure_logging()
-    summary = run_price_checks_once()
+    summary = run_price_checks_with_advisory_lock(engine)
     return int(summary.failed > 0)
 
 
