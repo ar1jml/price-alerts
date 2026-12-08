@@ -198,6 +198,19 @@ From the `backend` directory:
 python -m pytest tests -q
 ```
 
+### Optional local load test (Locust)
+
+This initial scenario repeatedly calls only the read-only API root endpoint. It measures basic local API serving capacity, not database-backed shopper routes. Run load tests only against your own local or authorized test environment; do not point this scenario at production.
+
+From the `backend` directory, install the optional Locust dependency and run 500 simulated users for 45 seconds, ramping up at 50 users per second:
+
+```powershell
+python -m pip install -r requirements-loadtest.txt
+python -m locust -f locustfile.py --headless --users 500 --spawn-rate 50 --run-time 45s
+```
+
+Review request rate, failure count/rate, and median/P95/P99 response times. As an initial user-facing API guideline, teams often investigate P95 above 500 ms, P99 above 1 second, or error rates above 1%; these are starting thresholds, not universal guarantees. Record server CPU and memory as well, and define final service objectives from the expected workload.
+
 ## 5. Start the frontend
 
 In a second terminal:
