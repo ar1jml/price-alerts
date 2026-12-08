@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -14,7 +15,11 @@ from app.services.ebay_price_provider import (
     EbayUnavailableError,
     UnsupportedStoreError,
 )
-from app.tasks.run_price_checks import run_price_checks_once
+from app.tasks.run_price_checks import (
+    CheckRunSummary,
+    run_price_checks_once,
+    run_price_checks_with_advisory_lock,
+)
 
 
 @pytest.fixture
@@ -115,3 +120,73 @@ def test_worker_records_and_reports_provider_failures(
     assert summary.failed == 1
     assert summary.skipped == 1
     assert "Price check failed for watch" in caplog.text
+
+
+class FakeAdvisoryLockConnection:
+    def __init__(self, results: list[bool]) -> None:
+        self.results = iter(results)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def scalar(self, statement, parameters) -> bool:
+        return next(self.results)
+
+
+def test_worker_skips_run_when_another_process_holds_lock(
+    worker_session_factory,
+    monkeypatch,
+    caplog,
+):
+    engine = worker_session_factory.kw["bind"]
+    lock_connection = FakeAdvisoryLockConnection([False])
+    monkeypatch.setattr(engine.dialect, "name", "postgresql")
+    monkeypatch.setattr(engine, "connect", lambda: lock_connection)
+    run_once = Mock()
+    monkeypatch.setattr("app.tasks.run_price_checks.run_price_checks_once", run_once)
+
+    with caplog.at_level("INFO", logger="app.tasks.run_price_checks"):
+        summary = run_price_checks_with_advisory_lock(
+            engine,
+            worker_session_factory,
+        )
+
+    assert summary.already_running
+    assert not run_once.called
+    assert "another run is active" in caplog.text
+
+
+def test_worker_releases_lock_after_run(
+    worker_session_factory,
+    monkeypatch,
+):
+    engine = worker_session_factory.kw["bind"]
+    lock_connection = FakeAdvisoryLockConnection([True, True])
+    monkeypatch.setattr(engine.dialect, "name", "postgresql")
+    monkeypatch.setattr(engine, "connect", lambda: lock_connection)
+    expected_summary = CheckRunSummary(checked=1)
+    run_once = Mock(return_value=expected_summary)
+    monkeypatch.setattr("app.tasks.run_price_checks.run_price_checks_once", run_once)
+
+    summary = run_price_checks_with_advisory_lock(
+        engine,
+        worker_session_factory,
+    )
+
+    assert summary is expected_summary
+    run_once.assert_called_once_with(worker_session_factory)
+
+
+def test_worker_requires_postgresql_for_overlap_protection(
+    worker_session_factory,
+):
+    engine = worker_session_factory.kw["bind"]
+
+    with pytest.raises(RuntimeError, match="requires PostgreSQL"):
+        run_price_checks_with_advisory_lock(
+            engine,
+            worker_session_factory,
+        )
