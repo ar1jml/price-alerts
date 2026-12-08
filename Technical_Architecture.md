@@ -2,7 +2,7 @@
 
 ## 1. Current status
 
-The backend implements account management, secure password reset, role-protected administrator user management, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, dashboard summaries, and derived store summaries. The Dashboard, Products, Stores, Price History, and Alerts views use authenticated API data. Email and browser-push delivery code is implemented but requires live verification. A one-shot price-check worker is available; production scheduler configuration remains a deployment task.
+The backend implements account management, secure password reset, role-protected administrator user management, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, dashboard summaries, and derived store summaries. The Dashboard, Products, Stores, Price History, and Alerts views use authenticated API data. Email and browser-push delivery code is implemented but requires live verification. A one-shot price-check worker uses a PostgreSQL advisory lock to prevent overlapping runs; production scheduler configuration remains a deployment task.
 
 ## 2. Current system
 
@@ -48,7 +48,7 @@ flowchart LR
 - `app/core/config.py` loads `backend/.env` without overriding environment variables already set by the process.
 - `app/db/session.py` reads `DATABASE_URL`, creates the SQLAlchemy engine, and provides request-scoped database sessions.
 - `app/models/` defines users, product watches, price observations, and price alerts.
-- `app/tasks/run_price_checks.py` processes active watches once and records failures to the worker log. Deployment must configure exactly one scheduler, with a two-hour cadence and overlap prevention; the API does not start scheduler tasks.
+- `app/tasks/run_price_checks.py` processes active watches once, records failures to the worker log, and uses a PostgreSQL advisory lock to prevent overlapping runs. Deployment must configure exactly one scheduler with a two-hour cadence; the API does not start scheduler tasks.
 
 ## 4. Authentication request flow
 

@@ -180,7 +180,7 @@ Content-Type: application/json
 
 ### Run scheduled price checks
 
-The worker processes active watches once, records successful prices, writes failures to `backend/logs/price-checks.log`, and exits with a non-zero status if any check fails. Failed watches are retried on the next scheduled run.
+The worker processes active watches once, records successful prices, writes failures to `backend/logs/price-checks.log`, and exits with a non-zero status if any check fails. Failed watches are retried on the next scheduled run. On PostgreSQL, the worker takes a session-level advisory lock; if another run is active, the overlapping invocation logs that it was skipped and exits without checking products.
 
 Run one batch manually from the backend directory:
 
@@ -188,7 +188,7 @@ Run one batch manually from the backend directory:
 python -m app.tasks.run_price_checks
 ```
 
-The API deliberately does not run scheduled jobs in its lifespan. Schedule this command every 2 hours using exactly one scheduler for the deployment. On Windows Task Scheduler, set the program to the project's Python executable, arguments to `-m app.tasks.run_price_checks`, start-in directory to `backend`, and set **If the task is already running** to **Do not start a new instance**. In deployment, use one cron/job-scheduler entry with overlap prevention. Do not schedule one copy per API worker or replica.
+The API deliberately does not run scheduled jobs in its lifespan. Schedule this command every 2 hours using exactly one scheduler for the deployment. On Windows Task Scheduler, set the program to the project's Python executable, arguments to `-m app.tasks.run_price_checks`, start-in directory to `backend`, and set **If the task is already running** to **Do not start a new instance**. In deployment, use one cron/job-scheduler entry. The PostgreSQL advisory lock also prevents overlapping worker runs across processes and replicas; do not schedule duplicate copies unnecessarily.
 
 ## 4. Run backend tests
 

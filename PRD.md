@@ -51,7 +51,7 @@ Administrator tools support operations; they are not counted as shopper-facing M
 
 Before inviting general users:
 
-1. Configure and verify one production scheduler for recurring checks, including overlap prevention and failure visibility.
+1. Configure and verify one production scheduler for recurring checks, including cadence and failure visibility. The worker now uses a PostgreSQL advisory lock to prevent overlapping runs.
 2. Verify eBay checks with representative listings and confirm that users can tell when a price was last checked or a check failed.
 3. Decide which notification channels are in the first release, then verify delivery end to end with real credentials and subscriptions.
 4. Run shopper acceptance sessions for registration, adding a product and target, reviewing history, and receiving an alert, including mobile usability.
@@ -86,7 +86,7 @@ Before inviting general users:
 - Manual price checks are recorded with their observation time. **Implemented in the backend.**
 - Users can review recorded observations through the API and a Products page history dialog. **Implemented.**
 - Dedicated price-history charts and analytics are implemented from saved observations.
-- A one-shot worker processes active watches. **Worker implemented; a production scheduler and overlap prevention still need deployment configuration and verification.**
+- A one-shot worker processes active watches. **Worker and PostgreSQL overlap prevention implemented; production scheduler configuration and verification remain.**
 - An in-app alert is created when a checked price reaches or falls below the configured target. Duplicate alerts are suppressed until the price rises above the target. **Implemented.**
 - Users can view, read, unread, and dismiss their own alerts. **Implemented.**
 - Email and push delivery code is implemented; configured credentials, subscriptions, and live delivery still require verification.
