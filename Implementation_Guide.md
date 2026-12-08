@@ -1,14 +1,17 @@
-# Price Alerts — Implementation Guide
+# Price Alerts - Implementation Guide
 
-This guide covers the current local development setup. Product watches, eBay US price checks, price history, and notifications are implemented. The API does not start a scheduler; run the one-shot worker from a single external scheduler.
+This guide describes local setup, development commands, testing, worker operation, and deployment considerations for the current implementation.
 
-## Prerequisites
+## 1. Prerequisites
 
 - Python 3.12 recommended
-- PostgreSQL running locally or reachable through a connection URL
-- Node.js and npm for the Vue frontend
+- PostgreSQL 14 or later recommended
+- Node.js 20 or later and npm
+- eBay Developer credentials for live provider checks
+- SMTP credentials for password-reset and email delivery
+- VAPID keys for browser-push delivery
 
-## 1. Create and activate a Python environment
+## 2. Backend setup
 
 From the repository root:
 
@@ -18,202 +21,86 @@ python -m venv .venv
 python -m pip install -r backend\requirements.txt
 ```
 
-In macOS/Linux shells, activate with:
+For macOS/Linux:
 
 ```sh
+python -m venv .venv
 source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
 ```
 
-## 2. Configure the backend
+Create a local environment file:
 
-Create `backend/.env` locally. Do not commit it. The configuration loader reads this file from the backend directory.
+```powershell
+Copy-Item backend\.env.example backend\.env
+```
 
-For the frontend, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL`.
+Set at minimum:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/price_alerts
-JWT_SECRET_KEY=<generate-a-unique-random-value>
-ADMIN_EMAIL=<email-for-the-first-administrator>
-EBAY_CLIENT_ID=<eBay-production-app-client-id>
-EBAY_CLIENT_SECRET=<eBay-production-app-client-secret>
-SMTP_HOST=<smtp-host>
-SMTP_PORT=587
-SMTP_USERNAME=<smtp-username>
-SMTP_PASSWORD=<smtp-password>
-SMTP_FROM=<from-address>
-SMTP_USE_TLS=true
-VAPID_PUBLIC_KEY=<base64url-vapid-public-key>
-VAPID_PRIVATE_KEY=<base64url-vapid-private-key>
-VAPID_SUBJECT=mailto:admin@example.com
-FRONTEND_URL=http://127.0.0.1:5173
+JWT_SECRET_KEY=<long-random-secret>
+FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-Generate a JWT secret locally, then paste the generated output into `.env`:
+Generate a JWT secret:
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Replace the database URL placeholders with credentials for your local PostgreSQL instance. The database itself must exist before starting the API; the application creates its tables at startup.
+Do not commit `backend/.env`. Keep database credentials and notification/provider secrets outside source control.
 
-Create a production application in the eBay Developer Program and set its Client ID and Client Secret in `backend/.env`. The price-check API uses eBay US; never commit these credentials.
+The application creates ORM tables at startup, but existing deployments should apply SQL migrations explicitly. Migration files are numbered and must be executed in order:
 
-For an existing database, apply the SQL files in `backend/migrations/` in order before starting the updated API. Migration `0009_add_user_roles_and_active_status.sql` adds the account role and active state used by administrator management.
+```text
+backend/migrations/0001_add_user_avatar_url.sql
+backend/migrations/0002_add_user_first_name.sql
+...
+backend/migrations/0009_add_user_roles_and_active_status.sql
+```
 
-To bootstrap the first administrator, register the intended account normally, set `ADMIN_EMAIL` to that account's address in `backend/.env`, then run this command from `backend`:
+Migration `0009` adds the role and active-state fields used by administrator authorization.
+
+## 3. Administrator bootstrap
+
+Register the intended account through the API or frontend, set `ADMIN_EMAIL` in `backend/.env`, then run:
 
 ```powershell
+Set-Location backend
 python -m app.tasks.bootstrap_admin
 ```
 
-The command promotes only the existing account matching `ADMIN_EMAIL`; public registration never grants administrator access. Keep database and environment access restricted. Local avatar files are stored under `backend/uploads/avatars/` and served by the API. This local filesystem storage is intended for development; use durable object storage when deploying, since local app files may not persist across deployments or instances.
+The command promotes only the account matching `ADMIN_EMAIL`. Public registration does not grant administrator access.
 
-## 3. Start the backend
-
-From the repository root:
+## 4. Run the backend
 
 ```powershell
 Set-Location backend
 uvicorn app.main:app --reload
 ```
 
-The API base URL is `http://127.0.0.1:8000`. Interactive API documentation is at `http://127.0.0.1:8000/docs`. The backend allows the local Vite origins by default; set `FRONTEND_ORIGINS` to a comma-separated list when serving the frontend from another origin.
+- API: `http://127.0.0.1:8000`
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- API root: `http://127.0.0.1:8000/`
 
-### Current authentication endpoints
+The API is served under `/api/v1`.
 
-Register:
+## 5. Run the frontend
 
-```http
-POST /api/v1/auth/register
-Content-Type: application/json
-```
-
-```json
-{
-  "first_name": "Arafat",
-  "email": "shopper@example.com",
-  "password": "a-local-test-password"
-}
-```
-
-Login:
-
-```http
-POST /api/v1/auth/login
-Content-Type: application/json
-```
-
-```json
-{
-  "email": "shopper@example.com",
-  "password": "a-local-test-password"
-}
-```
-
-Successful login returns an `access_token` and `token_type`. The frontend registration and sign-in forms use these endpoints; after registration, the form flips to sign in.
-
-Password recovery is available from the sign-in form:
-
-```http
-POST /api/v1/auth/password-reset/request
-Content-Type: application/json
-
-{"email":"shopper@example.com"}
-```
-
-The request endpoint always returns a generic success response. If the account exists and SMTP is configured, it receives a one-time reset link that expires after 30 minutes.
-
-```http
-POST /api/v1/auth/password-reset/confirm
-Content-Type: application/json
-
-{"token":"<reset-token>","new_password":"a-new-local-password"}
-```
-
-The registration form collects a first name. Existing users can add or update theirs in Settings; the authenticated profile endpoint returns the saved name.
-
-Update the signed-in user's first name with `PATCH /api/v1/auth/me` and a JSON body such as `{"first_name":"Arafat"}`.
-
-Authenticated users can upload a JPEG, PNG, or WebP profile photo (up to 5 MB) from Settings. The API validates and re-encodes the image before storing it.
-
-```http
-PUT /api/v1/auth/me/avatar
-Authorization: Bearer <access_token>
-Content-Type: multipart/form-data
-```
-
-Send the image as the `file` form field. The response includes the updated user and its `avatar_url`.
-
-### Product watches and eBay price checks
-
-Signed-in users can create, edit, pause, resume, list, and delete their own product watches using URLs from any store. Manual price checks currently support eBay US listings only; other stores can be saved but cannot be checked automatically until a provider is added.
-
-Request a price check:
-
-```http
-POST /api/v1/watches/{watch_id}/price-check
-Authorization: Bearer <access_token>
-```
-
-The response contains the observed price, currency, source, and observation time. Each successful check is saved to price history, which can be retrieved with:
-
-```http
-GET /api/v1/watches/{watch_id}/price-history
-Authorization: Bearer <access_token>
-```
-
-Manual checks and price history are available from the Products and Price History pages. When a check reaches or falls below the target, an in-app alert is created. Duplicate alerts are suppressed until a later check shows a price above the target. Alerts can be read, unread, and dismissed from the dashboard. Email and browser push delivery code is available, but requires credentials and end-to-end verification before relying on it in production.
-
-For an existing database, apply the SQL files in `backend/migrations/` in numeric order. Notification setup requires `0006_add_notification_preferences.sql` and `0007_create_push_subscriptions.sql`; administrator management also requires `0009_add_user_roles_and_active_status.sql`.
-
-The alerts API is authenticated:
-
-```http
-GET /api/v1/alerts
-PATCH /api/v1/alerts/{alert_id}
-Content-Type: application/json
-
-{"is_read": true}
-```
-
-`PATCH /api/v1/alerts/read-all` marks all of the signed-in user's alerts as read. `DELETE /api/v1/alerts/{alert_id}` dismisses one alert.
-
-### Run scheduled price checks
-
-The worker processes active watches once, records successful prices, writes failures to `backend/logs/price-checks.log`, and exits with a non-zero status if any check fails. Failed watches are retried on the next scheduled run. On PostgreSQL, the worker takes a session-level advisory lock; if another run is active, the overlapping invocation logs that it was skipped and exits without checking products.
-
-Run one batch manually from the backend directory:
+Create `frontend/.env`:
 
 ```powershell
-python -m app.tasks.run_price_checks
+Copy-Item frontend\.env.example frontend\.env
 ```
 
-The API deliberately does not run scheduled jobs in its lifespan. Schedule this command every 2 hours using exactly one scheduler for the deployment. On Windows Task Scheduler, set the program to the project's Python executable, arguments to `-m app.tasks.run_price_checks`, start-in directory to `backend`, and set **If the task is already running** to **Do not start a new instance**. In deployment, use one cron/job-scheduler entry. The PostgreSQL advisory lock also prevents overlapping worker runs across processes and replicas; do not schedule duplicate copies unnecessarily.
+Default value:
 
-## 4. Run backend tests
-
-From the `backend` directory:
-
-```powershell
-python -m pytest tests -q
+```dotenv
+VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
 
-### Optional local load test (Locust)
-
-This initial scenario repeatedly calls only the read-only API root endpoint. It measures basic local API serving capacity, not database-backed shopper routes. Run load tests only against your own local or authorized test environment; do not point this scenario at production.
-
-From the `backend` directory, install the optional Locust dependency and run 500 simulated users for 45 seconds, ramping up at 50 users per second:
-
-```powershell
-python -m pip install -r requirements-loadtest.txt
-python -m locust -f locustfile.py --headless --users 500 --spawn-rate 50 --run-time 45s
-```
-
-Review request rate, failure count/rate, and median/P95/P99 response times. As an initial user-facing API guideline, teams often investigate P95 above 500 ms, P99 above 1 second, or error rates above 1%; these are starting thresholds, not universal guarantees. Record server CPU and memory as well, and define final service objectives from the expected workload.
-
-## 5. Start the frontend
-
-In a second terminal:
+Install and start:
 
 ```powershell
 Set-Location frontend
@@ -221,12 +108,211 @@ npm install
 npm run dev
 ```
 
-Vite prints the local frontend URL when it starts. The authentication form uses `http://127.0.0.1:8000` by default; set `VITE_API_BASE_URL` when the API is hosted elsewhere.
+Open the URL printed by Vite, normally `http://127.0.0.1:5173`.
 
-## Troubleshooting
+## 6. Main API areas
 
-- **`DATABASE_URL environment variable must be set`:** check that `backend/.env` exists and contains a valid `DATABASE_URL`.
-- **Database connection error:** make sure PostgreSQL is running, the database exists, and the URL credentials are correct.
-- **`JWT_SECRET_KEY environment variable must be set`:** check that `backend/.env` contains a non-empty `JWT_SECRET_KEY`, then restart the backend.
-- **eBay price checks return `503`:** check that `backend/.env` contains the production `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET`, then restart the backend.
-- **Do not commit `.env`:** it contains local credentials and must remain ignored by Git.
+### Authentication
+
+```http
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+GET /api/v1/auth/me
+PATCH /api/v1/auth/me
+POST /api/v1/auth/password-reset/request
+POST /api/v1/auth/password-reset/confirm
+PUT /api/v1/auth/me/avatar
+```
+
+Login returns an access token. Protected requests use:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+### Product watches and price checks
+
+```http
+POST /api/v1/watches
+GET /api/v1/watches
+GET /api/v1/watches/{watch_id}
+PATCH /api/v1/watches/{watch_id}
+PATCH /api/v1/watches/{watch_id}/status
+DELETE /api/v1/watches/{watch_id}
+POST /api/v1/watches/{watch_id}/price-check
+GET /api/v1/watches/{watch_id}/price-history
+```
+
+Saved URLs are not restricted to eBay. Automatic provider checks support eBay US only.
+
+### Alerts and dashboard
+
+```http
+GET /api/v1/dashboard/summary
+GET /api/v1/stores
+GET /api/v1/alerts
+PATCH /api/v1/alerts/read-all
+PATCH /api/v1/alerts/{alert_id}
+DELETE /api/v1/alerts/{alert_id}
+```
+
+### Notifications
+
+```http
+GET /api/v1/auth/me/notification-preferences
+PATCH /api/v1/auth/me/notification-preferences
+PUT /api/v1/auth/me/push-subscription
+DELETE /api/v1/auth/me/push-subscription
+```
+
+### Administrator accounts
+
+```http
+GET /api/v1/admin/users
+POST /api/v1/admin/users
+PATCH /api/v1/admin/users/{user_id}
+DELETE /api/v1/admin/users/{user_id}
+```
+
+These endpoints require an active administrator account.
+
+## 7. Password reset
+
+The password-reset request endpoint always returns a generic success response. When the account exists and SMTP is configured, it receives a one-time link that expires after 30 minutes.
+
+Example confirmation request:
+
+```json
+{
+  "token": "<reset-token>",
+  "new_password": "<new-password>"
+}
+```
+
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_USE_TLS` before live testing.
+
+## 8. eBay provider
+
+Configure:
+
+```dotenv
+EBAY_CLIENT_ID=<client-id>
+EBAY_CLIENT_SECRET=<client-secret>
+EBAY_API_BASE_URL=https://api.ebay.com
+EBAY_MARKETPLACE_ID=EBAY_US
+EBAY_REQUEST_TIMEOUT_SECONDS=10
+```
+
+The provider may return authentication, unavailable, or unsupported-store failures. Live credentials and representative listings must be tested before relying on scheduled checks.
+
+## 9. Scheduled price checks
+
+Run a one-shot worker:
+
+```powershell
+Set-Location backend
+python -m app.tasks.run_price_checks
+```
+
+The worker:
+
+- Processes active watches.
+- Records successful observations.
+- Logs failures to `backend/logs/price-checks.log`.
+- Retries failed watches on later runs.
+- Exits with status `1` when any watch fails.
+- Acquires a PostgreSQL session advisory lock before processing.
+- Skips and logs an overlapping invocation when the lock is unavailable.
+
+Deploy one external two-hour scheduler. Do not run duplicate scheduler entries or start the worker inside FastAPI lifespan handlers.
+
+Example Windows Task Scheduler:
+
+- Program: the virtual-environment Python executable
+- Arguments: `-m app.tasks.run_price_checks`
+- Start in: `backend`
+- If already running: Do not start a new instance
+
+The advisory lock provides cross-process protection even if scheduling configuration changes, but duplicate scheduler entries should still be avoided.
+
+## 10. Notification setup
+
+For browser push:
+
+1. Generate VAPID public/private keys.
+2. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`.
+3. Subscribe from Settings.
+4. Verify delivery with a real browser and valid permissions.
+
+Push subscriptions are stored per user. SMTP and browser push must be verified independently because neither is guaranteed by passing application tests.
+
+## 11. Backend tests
+
+Run the full backend suite:
+
+```powershell
+Set-Location backend
+python -m pytest tests -q
+```
+
+Run one test module:
+
+```powershell
+python -m pytest tests/test_price_check_worker.py -q
+```
+
+Tests cover authentication, profiles, avatars, watches, price checks, dashboard, alerts, administrator access, and worker behavior.
+
+## 12. Frontend tests
+
+```powershell
+Set-Location frontend
+npm run test:run
+npm run build
+```
+
+The build command verifies that Vite can compile the production frontend.
+
+## 13. Optional load test
+
+Install Locust:
+
+```powershell
+Set-Location backend
+python -m pip install -r requirements-loadtest.txt
+```
+
+Run the included root-endpoint scenario:
+
+```powershell
+python -m locust -f locustfile.py --headless --users 500 --spawn-rate 50 --run-time 45s
+```
+
+This initial scenario validates basic API availability only. It does not exercise database-backed shopper routes. Run it only against an authorized local or test environment.
+
+## 14. Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| `DATABASE_URL environment variable must be set` | Create `backend/.env` or set the process variable |
+| Database connection failure | Verify PostgreSQL, database name, credentials, host, and network access |
+| `JWT_SECRET_KEY environment variable must be set` | Set a non-empty secret and restart the API |
+| CORS or browser request failure | Add the frontend origin to `FRONTEND_ORIGINS` |
+| Frontend startup error for API URL | Copy `frontend/.env.example` and set `VITE_API_BASE_URL` |
+| eBay `503` response | Verify eBay credentials and API configuration |
+| Password-reset email missing | Verify SMTP settings and inspect application logs |
+| Push notification missing | Verify VAPID keys and browser subscription |
+| Worker skips every run | Check PostgreSQL advisory-lock ownership and another active worker |
+
+## 15. Production checklist
+
+- Use PostgreSQL.
+- Apply migrations explicitly.
+- Store secrets in a deployment secret manager.
+- Configure CORS for production frontend origins.
+- Schedule exactly one worker entry.
+- Replace local avatar storage with durable shared storage.
+- Enable HTTPS and secure browser push delivery.
+- Configure application and worker log retention.
+- Monitor provider, database, scheduler, email, and push failures.
+- Verify backups and restore procedures.

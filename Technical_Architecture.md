@@ -1,98 +1,163 @@
-# Price Alerts — Technical Architecture
+# Price Alerts - Technical Architecture
 
-## 1. Current status
+## 1. System overview
 
-The backend implements account management, secure password reset, role-protected administrator user management, user-owned product watches, eBay US price checks, saved price history, in-app target-price alerts, dashboard summaries, and derived store summaries. The Dashboard, Products, Stores, Price History, and Alerts views use authenticated API data. Email and browser-push delivery code is implemented but requires live verification. A one-shot price-check worker uses a PostgreSQL advisory lock to prevent overlapping runs; production scheduler configuration remains a deployment task.
-
-## 2. Current system
+Price Alerts is a full-stack application composed of a Vue 3 client and a FastAPI service. PostgreSQL provides persistent account, watch, observation, alert, notification, and push-subscription data.
 
 ```mermaid
 flowchart LR
-    Browser["Vue 3 / Vite UI<br/>authentication, products, history and alerts"]
+    Browser["Vue 3 / Vite<br/>Shopper and administrator UI"]
     Client["Swagger UI or API client"]
-    API["FastAPI<br/>/api/v1"]
-    Schema["Pydantic schemas"]
-    Service["Auth, watch, price-check<br/>and alert services"]
-    Dashboard["Dashboard and store summary API"]
-    Admin["Admin-only user API"]
+    API["FastAPI<br/>API version /api/v1"]
+    Service["Authentication, watch,<br/>price, alert, and notification services"]
     Provider["eBay Browse API"]
-    Scheduler["Production scheduler to configure<br/>every 2 hours, no overlap"]
     Worker["One-shot price-check worker"]
-    DBSession["SQLAlchemy session"]
+    Scheduler["External 2-hour scheduler"]
     DB[("PostgreSQL")]
+    SMTP["SMTP provider"]
+    Push["Browser Push service"]
+    Files["Avatar file storage"]
 
     Browser --> API
     Client --> API
-    API --> Schema
     API --> Service
-    API --> Dashboard
-    API --> Admin
+    Service --> DB
     Service --> Provider
-    Service --> DBSession
-    DBSession --> DB
+    Service --> SMTP
+    Service --> Push
+    API --> Files
     Scheduler --> Worker
     Worker --> Service
 ```
 
-## 3. Backend responsibilities
+## 2. Backend structure
 
-- `app/main.py` creates the FastAPI application, registers API routers under `/api/v1`, and creates ORM tables during application startup.
-- `app/api/auth.py` maps HTTP requests to registration and login operations and translates expected failures into HTTP responses.
-- `app/api/product_watches.py`, `app/api/price_checks.py`, and `app/api/price_alerts.py` expose authenticated watch, price-check, history, and alert operations.
-- `app/api/dashboard.py` exposes per-user dashboard aggregates and a read-only store list derived from the user's saved product URLs.
-- `app/api/admin_users.py` exposes account CRUD only to active administrators. `app/tasks/bootstrap_admin.py` promotes the configured `ADMIN_EMAIL` account after the operator registers it.
-- `app/schemas/auth.py` validates request data and defines response shapes.
-- `app/services/` contains authentication, product-watch, eBay price-check, and alert business logic.
-- `app/repositories/` contains product-watch, price-observation, and price-alert persistence queries.
-- `app/core/security.py` hashes and verifies passwords and signs JWT access tokens.
-- `app/core/config.py` loads `backend/.env` without overriding environment variables already set by the process.
-- `app/db/session.py` reads `DATABASE_URL`, creates the SQLAlchemy engine, and provides request-scoped database sessions.
-- `app/models/` defines users, product watches, price observations, and price alerts.
-- `app/tasks/run_price_checks.py` processes active watches once, records failures to the worker log, and uses a PostgreSQL advisory lock to prevent overlapping runs. Deployment must configure exactly one scheduler with a two-hour cadence; the API does not start scheduler tasks.
-
-## 4. Authentication request flow
-
-### Registration
-
-1. `POST /api/v1/auth/register` receives email and password input.
-2. Pydantic validates the input.
-3. The service checks that the email is not already registered.
-4. The password is hashed before persistence.
-5. The response includes the new user's public ID and email, not the password hash.
-
-### Login
-
-1. `POST /api/v1/auth/login` receives email and password input.
-2. The service looks up the user and verifies the password hash.
-3. Invalid credentials produce a generic `401 Unauthorized`.
-4. Valid credentials produce a signed JWT with the user's ID as its subject and an expiry.
-
-Protected product and alert endpoints use the shared current-user dependency.
-
-## 5. Data model
-
-The `User` model stores:
-
-| Field | Purpose |
+| Area | Responsibility |
 | --- | --- |
-| `id` | Primary key |
-| `first_name` | User's first name for account display |
-| `email` | Unique account email |
-| `hashed_password` | Password hash; never the original password |
-| `role` | `user` or `admin`, used to protect administrator operations |
-| `is_active` | Whether the account may authenticate |
-| `avatar_url` | URL path for the user's uploaded profile photo |
-| `created_at` | Account creation time |
+| `app/main.py` | FastAPI application setup, middleware, lifespan, router registration, and static avatar serving |
+| `app/api/` | HTTP routing and request/response mapping |
+| `app/schemas/` | Pydantic request and response validation |
+| `app/services/` | Authentication and domain business logic |
+| `app/repositories/` | Product, observation, and alert database queries |
+| `app/models/` | SQLAlchemy ORM entities |
+| `app/db/` | Database engine and session factories |
+| `app/core/` | Configuration and security helpers |
+| `app/tasks/` | Administrative bootstrap and scheduled price-check execution |
 
-Product watches belong to users, and price observations belong to watches. A price alert stores a snapshot of the product, observed price, target, currency, and read state so it remains useful if its watch is later deleted. A watch tracks whether its current target has already been reached, suppressing repeat alerts until a check observes a price above target.
+The API does not start background jobs during application lifespan. Scheduled execution is delegated to an external process.
 
-## 6. Configuration and data safety
+## 3. Frontend structure
 
-- `DATABASE_URL` and `JWT_SECRET_KEY` are read from the ignored local `backend/.env` file or the process environment.
-- Never commit `.env` or paste its values into documentation, logs, screenshots, or issue reports.
-- Password hashes are generated with `pwdlib`; JWTs are signed with HS256 and expire after 30 minutes.
-- The database URL should use credentials appropriate to the local or deployed database environment.
+The Vue application uses Vue Router for the public and dashboard areas. Major views include:
 
-## 7. Planned architecture extensions
+- Authentication: login, registration, and password reset
+- Dashboard: summary cards and recent activity
+- Products: watch CRUD and manual checks
+- Price History: saved observations
+- Stores: normalized domains derived from saved URLs
+- Alerts: read, unread, and dismiss actions
+- Settings: profile, avatar, notification preferences, and push subscription
+- Users: administrator account management
 
-Remaining release work is deployment configuration and verification of scheduled checks, eBay price retrieval, and configured email/browser-push delivery. Additional store providers are a post-MVP extension to prioritize from shopper feedback; the current integration supports eBay US only.
+API configuration is supplied through `VITE_API_BASE_URL`. The frontend requires this value to be present at startup.
+
+## 4. Authentication flow
+
+1. Registration validates input, checks email uniqueness, hashes the password, and persists the user.
+2. Login verifies the account and password, then returns a signed JWT access token.
+3. Protected endpoints resolve the bearer token to the current database user.
+4. Administrator endpoints additionally require an active account with the `admin` role.
+5. Password reset requests produce a generic response and only send a reset link when the account exists and SMTP is configured.
+
+JWTs use `JWT_SECRET_KEY`, expire after `ACCESS_TOKEN_EXPIRE_MINUTES`, and identify the user with the token subject.
+
+## 5. Price-check flow
+
+1. An authenticated API request or the worker selects a product watch.
+2. Store support validation determines whether a provider can retrieve a price.
+3. The eBay provider retrieves a US marketplace listing.
+4. Successful results are saved as price observations.
+5. The target comparison creates or suppresses in-app alerts.
+6. The worker records failures and exits non-zero when failures occur.
+7. The worker acquires a PostgreSQL advisory lock before processing; overlapping invocations are skipped.
+
+The worker uses one session-level lock throughout the run and releases it after processing. Non-PostgreSQL databases are rejected for overlap-protected worker execution.
+
+## 6. Data model
+
+### User
+
+- Unique email
+- First name and avatar URL
+- Password hash
+- Role: `user` or `admin`
+- Active status
+- Notification preferences
+
+### Product watch
+
+- Owning user
+- Product name and URL
+- Target price and currency
+- Provider or store metadata
+- Active/paused status
+- Target-reached state used for duplicate alert suppression
+
+### Price observation
+
+- Owning watch
+- Observed price and currency
+- Source/store information
+- Observation time
+
+### Price alert
+
+- Owning user
+- Product and watch snapshot
+- Observed price and target price
+- Currency and source
+- Read/dismissed state
+- Observation time
+
+### Password reset token
+
+- Owning user
+- One-time token digest
+- Expiration and usage state
+
+### Push subscription
+
+- Owning user
+- Browser endpoint
+- Public key and authentication secret
+
+## 7. Configuration and secrets
+
+Configuration is read from `backend/.env` or process environment variables. The `.env` file must not be committed.
+
+Required core settings include:
+
+- `DATABASE_URL`
+- `JWT_SECRET_KEY`
+- `FRONTEND_ORIGINS`
+
+Optional or feature-specific settings include eBay credentials, SMTP credentials, VAPID keys, `ADMIN_EMAIL`, and `FRONTEND_URL`.
+
+## 8. Deployment boundaries
+
+- PostgreSQL should be used for production and for advisory locking.
+- Database migrations must be applied explicitly before each deployment.
+- Exactly one recurring scheduler entry should invoke the worker.
+- SMTP credentials and sender configuration must be verified.
+- VAPID keys must be generated and shared consistently with the frontend/backend deployment.
+- Avatar storage must persist across deployments and be shared by every backend instance.
+- Provider responses, worker failures, notification delivery, database health, and application health should be monitored.
+- Backups and rollback procedures should be established before production use.
+
+## 9. Remaining architectural work
+
+- Add providers for stores beyond eBay US.
+- Replace local avatar storage with durable object storage for a multi-instance deployment.
+- Add centralized metrics, tracing, and alert routing.
+- Add a durable scheduled-job history separate from application logs.
+- Document and automate migrations and deployment release steps.

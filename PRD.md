@@ -1,129 +1,145 @@
-# Price Alerts — Product Requirements Document
+# Price Alerts - Product Requirements Document
 
-**Status:** Shopper-focused MVP in progress
-**Document scope:** First-release shopper requirements, current implementation, and launch-readiness gaps.
+**Status:** Active MVP implementation
+**Primary provider:** eBay US
+**Document scope:** Product scope, implemented behavior, and release-readiness gaps
 
 ## 1. Product overview
 
-Price Alerts is intended to help shoppers track the prices of products they are considering. A user adds a product, chooses a target price, and receives useful information when the price changes or reaches that target.
+Price Alerts helps shoppers monitor products and decide when an item reaches a target price. A user saves a product URL and target price, records successful provider checks, reviews price history, and receives an in-app alert when the target condition is met.
+
+The application is informational. It does not purchase products or guarantee that a displayed price remains available.
 
 ## 2. Problem and goals
 
-Shoppers often revisit product pages to check prices and may miss a favorable price change. Price Alerts aims to:
+Shoppers commonly revisit product pages and risk missing favorable price changes. The product aims to:
 
 - Reduce repetitive manual price checks.
-- Help users compare current prices with their own target prices.
-- Provide understandable price history for tracked products.
-- Notify users when a configured price condition is met.
+- Store target prices chosen by each user.
+- Preserve a useful history of observed prices.
+- Identify when a product reaches or falls below a target.
+- Surface alerts and dashboard information in a single interface.
 
-Price Alerts is an informational tool. It does not purchase products on a user's behalf or guarantee that a displayed price remains available.
+## 3. Target users
 
-## 3. Users
-
-- **Price-conscious shopper:** wants to follow a product and buy when its price is acceptable.
-- **Frequent online shopper:** wants a single place to review multiple tracked products.
+- **Price-conscious shopper:** wants to track an item and wait for an acceptable price.
+- **Frequent online shopper:** wants to organize several product targets.
+- **Administrator:** manages user accounts and operational access.
 
 ## 4. Scope and implementation status
 
 | Capability | Status |
 | --- | --- |
-| Register an account | Implemented in the backend |
-| Log in and receive a JWT access token | Implemented in the backend |
-| Request and complete password reset | Implemented |
-| Connect the Vue registration and login UI to the backend | Implemented |
-| Create, update, pause, resume, and delete user-owned product watches | Implemented |
-| Save target prices and validate watch ownership | Implemented |
-| Manually check an eBay US listing and persist observed prices | Implemented in the backend API |
-| Show price history from the Products page | Implemented |
-| Dedicated price-history charts and analytics | Implemented |
-| Process active watches in a scheduled worker | Worker implemented; deployment scheduler configuration remains |
-| Create and manage in-app alerts when a price reaches its target | Implemented |
-| Send email or push notifications | Implemented; live delivery verification required |
-| Show dashboard statistics, product trends, products, and recent alerts from user data | Implemented |
-| Derive a user's monitored stores from product URLs | Implemented |
-| Restrict user administration to administrators | Implemented; first administrator bootstrap required |
-
-### Completion estimate (2026-12-07)
-
-Assuming the first release focuses on shoppers, eBay US price checks, and in-app alerts, the MVP is approximately **75% feature-complete** and **55% ready for a public launch**. These are directional product estimates, not measured project metrics. The main shopper flow is implemented, but production scheduling, live provider and notification verification, and feedback from real shoppers remain.
-
-Administrator tools support operations; they are not counted as shopper-facing MVP progress. Additional store providers and notification preferences should be prioritized from user feedback rather than treated as prerequisites for the initial eBay-focused release.
-
-Before inviting general users:
-
-1. Configure and verify one production scheduler for recurring checks, including cadence and failure visibility. The worker now uses a PostgreSQL advisory lock to prevent overlapping runs.
-2. Verify eBay checks with representative listings and confirm that users can tell when a price was last checked or a check failed.
-3. Decide which notification channels are in the first release, then verify delivery end to end with real credentials and subscriptions.
-4. Run shopper acceptance sessions for registration, adding a product and target, reviewing history, and receiving an alert, including mobile usability.
-5. Confirm deployment-specific privacy, database backup, monitoring, and recovery procedures.
+| Register and log in | Implemented |
+| Reset a password by email | Implemented |
+| Update profile details and avatar | Implemented |
+| Create, update, pause, resume, and delete product watches | Implemented |
+| Manually check an eBay US listing | Implemented |
+| Save observations and display price history | Implemented |
+| Create and manage target-price alerts | Implemented |
+| Show dashboard and store summaries | Implemented |
+| Protect account and watch data by ownership | Implemented |
+| Restrict administrator operations | Implemented |
+| Run a one-shot price-check worker | Implemented |
+| Prevent overlapping worker runs on PostgreSQL | Implemented |
+| Configure a production schedule | Deployment work |
+| Verify eBay retrieval in production | Operational validation |
+| Verify SMTP and browser-push delivery | Operational validation |
 
 ## 5. Functional requirements
 
-### Accounts
+### Account management
 
-- Registration accepts a first name, email, and password.
-- Users can update their first name in account settings.
-- Email addresses must be unique.
-- Passwords must meet the API's minimum length requirement.
-- Login verifies the supplied password against the stored password hash.
-- Invalid login attempts return a generic authentication error.
-- Successful login returns a signed, expiring access token.
+- Registration requires a first name, unique email address, and a valid password.
+- Login returns a signed, expiring access token for valid credentials.
+- Password reset requests do not reveal whether an email is registered.
+- Reset links are one-time credentials and expire after 30 minutes.
+- Authenticated users may update profile information and upload a JPEG, PNG, or WebP avatar up to 5 MB.
+- Administrator operations require an active account with the `admin` role.
 
-### Product tracking
+### Product watches
 
-- A signed-in user can add and manage a product watch with a URL and target price. **Implemented.**
-- Product watch data is private to the owning user. **Implemented.**
-- A signed-in user can manually check an eBay US listing and review saved observations through the API. **Implemented.**
-- Users may save product URLs from any store. Automatic price checks support eBay US; unsupported stores remain manual-only and return a validation error when checked.
-- A one-shot scheduled worker is implemented; recurring scheduling is configured by deployment.
-- Users can review saved price history and charts on the Price History page. **Implemented.**
-- Dashboard aggregates are limited to the signed-in user's watches, observations, and alerts. **Implemented.**
-- The Stores page lists normalized domains found in the signed-in user's watches and indicates provider support. **Implemented; read-only by design.**
-- Administrators can create, update, deactivate, and delete accounts. **Implemented; admin role bootstrap and API authorization required.**
+- A signed-in user may create a watch with a product URL and target price.
+- Watch data is private to its owner.
+- Users may save URLs from any store.
+- Automatic price checks support eBay US listings only.
+- Users may pause and resume watches.
+- Deleting a watch removes its owned watch data; retained alerts remain usable snapshots.
 
-### Price history and notifications
+### Price checks and history
 
-- Manual price checks are recorded with their observation time. **Implemented in the backend.**
-- Users can review recorded observations through the API and a Products page history dialog. **Implemented.**
-- Dedicated price-history charts and analytics are implemented from saved observations.
-- A one-shot worker processes active watches. **Worker and PostgreSQL overlap prevention implemented; production scheduler configuration and verification remain.**
-- An in-app alert is created when a checked price reaches or falls below the configured target. Duplicate alerts are suppressed until the price rises above the target. **Implemented.**
-- Users can view, read, unread, and dismiss their own alerts. **Implemented.**
-- Email and push delivery code is implemented; configured credentials, subscriptions, and live delivery still require verification.
+- A successful manual or scheduled check records price, currency, source, and observation time.
+- Provider and network failures are reported without being stored as successful observations.
+- Users may review observations from the Products and Price History views.
+- The worker processes active watches and retries failed watches on later runs.
+- On PostgreSQL, the worker uses a session advisory lock to prevent duplicate overlapping processes.
+
+### Alerts
+
+- An in-app alert is created when an observed price reaches or falls below the target.
+- Duplicate alerts are suppressed while the watch remains at or below target.
+- A subsequent check above target resets the duplicate-suppression state.
+- Users may list, read, unread, and dismiss their own alerts.
+
+### Notifications
+
+- Notification preferences are stored per account.
+- Email delivery requires SMTP configuration.
+- Browser-push delivery requires VAPID keys and a valid push subscription.
+- Unconfigured notification channels must fail safely and remain observable.
 
 ## 6. Non-functional requirements
 
-- Never store plaintext passwords.
-- Keep secrets and database credentials out of tracked source files.
-- Validate input at the API boundary and return appropriate HTTP status codes.
-- Avoid exposing one user's products or alerts to another user.
-- Make background price-check failures observable and retryable.
-- Clearly indicate when price data was last checked; do not imply prices are guaranteed current.
+- Passwords must never be stored in plaintext.
+- Secrets and database credentials must remain outside source control.
+- API input must be validated and mapped to appropriate HTTP status codes.
+- One user's watches, observations, and alerts must not be accessible to another user.
+- Production failures must be observable through logs or monitoring.
+- Price values must include source and observation context.
+- Deployment must support database migration and backup procedures.
 
-## 7. Initial acceptance criteria
+## 7. Acceptance criteria
 
-1. A user can register with a valid email and password.
-2. Re-registering an existing email returns a conflict response.
-3. Correct credentials return an access token; incorrect credentials return `401`.
-4. A user can create a product watch with a URL and target price. **Implemented.**
-5. A target-price condition can create a user in-app alert. **Implemented.**
-6. Users cannot access another user's watches. **Implemented.**
+1. A user can register and receive a newly created account.
+2. Existing email addresses cannot be registered twice.
+3. Valid credentials return a JWT; invalid credentials return `401`.
+4. A user can create, view, update, pause, resume, and delete an owned watch.
+5. One user cannot read or modify another user's watch.
+6. A successful eBay check creates a persisted observation.
+7. Reaching a target creates at most one active in-app alert until the price rises above target.
+8. An administrator can manage accounts only with valid administrator authorization.
+9. An overlapping worker invocation skips execution while another PostgreSQL worker holds the advisory lock.
 
-## 8. Success measures
+## 8. Release checklist
 
-After a controlled shopper release, evaluate:
+Before a public launch, verify:
 
-- Number of active tracked products per user.
-- Percentage of scheduled price checks completed successfully.
-- Time between observing a target price and issuing its notification.
-- User retention and notification usefulness.
-
-Set numeric targets after collecting a baseline; no targets are assumed in this document.
+1. One production scheduler invokes the worker at the agreed cadence.
+2. The PostgreSQL database and migration process are backed up and recoverable.
+3. Representative eBay listings return reliable observations and expected failures are handled.
+4. SMTP credentials and reset emails work end to end.
+5. VAPID keys, push subscriptions, and browser delivery work end to end.
+6. Profile and avatar storage are persistent and protected in the deployed environment.
+7. Logging and monitoring expose worker, provider, notification, and database failures.
+8. Shopper acceptance testing includes mobile registration, watch creation, history, and alerts.
+9. Privacy, account deletion, secret rotation, and incident procedures are documented.
 
 ## 9. Open product decisions
 
-- Which stores and product URL formats are supported first?
-- How frequently should products be checked, and what are the provider limits?
-- Which notification channels are required for the first release?
-- What should happen when a store blocks or changes its product page?
-- Should users choose currency, locale, and notification quiet hours?
+- Which additional stores should receive provider support?
+- What check cadence balances freshness, cost, and provider limits?
+- Which notification channels are required for the MVP?
+- What should the UI show when a provider blocks or changes a listing?
+- Should future releases add currency selection, locale preferences, quiet hours, or shared watch lists?
+
+## 10. Success measures
+
+Measure outcomes after a controlled release:
+
+- Active watches per user
+- Scheduled-check success rate
+- Time from target observation to in-app alert
+- Notification delivery success
+- User retention and alert usefulness
+
+No numeric targets are assumed until real baseline data is available.

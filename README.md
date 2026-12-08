@@ -1,8 +1,8 @@
 # Price Alerts
 
-### Automated Price Tracking & Savings
+**Automated price tracking and target-based alerts for online shoppers**
 
-Help shoppers track product prices, understand price changes, and decide when an item is worth buying.
+Price Alerts helps users save product pages, monitor prices, review historical observations, and receive an alert when a target price is reached.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -14,58 +14,65 @@ Help shoppers track product prices, understand price changes, and decide when an
 
 ## Overview
 
-Price Alerts is an early-stage price-tracking application. The goal is to help shoppers monitor products and get notified when prices reach a target they choose.
+Price Alerts is a full-stack web application with a FastAPI backend, SQLAlchemy/PostgreSQL data layer, and Vue 3 frontend. The implementation is centered on an eBay US-focused MVP.
 
-### Current implementation
+### Implemented capabilities
 
-- Backend user registration and login endpoints
-- Secure password-reset-by-email flow
-- Password hashing and JWT access-token creation
-- Vue registration/sign-in forms connected to the authentication API
-- User-owned product watch management, manual eBay US price checks, saved history, and in-app target-price alerts
-- Vue 3/Vite shopper interface for the Dashboard, Products, Stores, Price History, Alerts, and Settings
-- Administrator-only account management for operational use
-- PostgreSQL user model and backend tests
+- Account registration, login, password reset, profile updates, and avatar uploads
+- JWT authentication and administrator role enforcement
+- Administrator account creation, updates, activation/deactivation, and deletion
+- User-owned product watches with target prices and pause/resume controls
+- Manual eBay US price checks and persisted price history
+- Target-price in-app alerts with duplicate suppression
+- Dashboard summaries, store summaries, alert management, and price-history views
+- Email notification support and browser-push subscription support
+- One-shot price-check worker with PostgreSQL session advisory-lock protection
 
-The shopper flow supports registration, login, password reset, product watch management, eBay US price checks, price history, and in-app target-price alerts. Users can save product URLs from any store, but price checks currently support eBay US only. The one-shot price-check worker is implemented; a production schedule is not included and must be configured by deployment. Email and browser-push delivery require credentials and end-to-end verification.
+### Current boundaries
 
-**Progress estimate:** approximately 75% feature-complete for an eBay-focused shopper MVP and 55% ready for a public launch. These are directional estimates; see the [PRD](./PRD.md) for assumptions and remaining release checks. Automated tests passing does not replace live provider, notification, deployment, and shopper-acceptance validation.
+- Automatic provider checks support eBay US listings only.
+- Product URLs from unsupported stores may be saved, but they cannot be checked until a provider is added.
+- The API does not start a scheduler. A deployment platform must schedule one worker process.
+- Email and browser-push delivery require environment credentials and live verification.
+- Avatar files are stored on the local backend filesystem and require durable object storage for a production multi-instance deployment.
 
-## Product direction
+## Product flow
 
 The intended user journey is:
 
-1. Add a product page URL and desired price.
-2. Record price checks over time.
-3. Notify the user when a tracked product reaches the desired price.
+1. Register or sign in.
+2. Add a product URL and desired target price.
+3. Check the price manually or through the scheduled worker.
+4. Review saved observations and dashboard/store summaries.
+5. Read or dismiss an alert when the target condition is met.
 
 ## Technology
 
 | Area | Technology |
 | --- | --- |
-| Frontend | Vue 3, Vite, Vue Router |
+| Frontend | Vue 3, Vite, Vue Router 5 |
 | Backend API | Python, FastAPI |
 | Data access | SQLAlchemy |
 | Database | PostgreSQL |
 | Authentication | `pwdlib` password hashing, JWT access tokens |
-| Tests | Pytest |
+| Notifications | SMTP email, Web Push (VAPID) |
+| Tests | Pytest, Vitest |
 
 ## Quick start
 
-See the [Implementation Guide](./Implementation_Guide.md) for environment setup, backend and frontend commands, and API examples.
+See the [Implementation Guide](./Implementation_Guide.md) for prerequisites, environment setup, migrations, local commands, and API examples.
 
-The backend requires a local `backend/.env` file containing `DATABASE_URL` and `JWT_SECRET_KEY`. Keep that file private; it is ignored by Git.
-The frontend requires `frontend/.env`; copy `frontend/.env.example` and set `VITE_API_BASE_URL`. Keep environment-specific values out of source code.
+Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`. Configure all required secrets locally and never commit environment-specific values.
 
 ## Documentation
 
-- [PRD.md](./PRD.md) — Product goals, requirements, and planned scope
-- [Implementation_Guide.md](./Implementation_Guide.md) — Setup, running, and testing the project
-- [Technical_Architecture.md](./Technical_Architecture.md) — Current system design and implementation boundaries
+- [Product Requirements Document](./PRD.md) - Product scope, requirements, acceptance criteria, and release gaps
+- [Implementation Guide](./Implementation_Guide.md) - Environment setup, operations, testing, and troubleshooting
+- [Technical Architecture](./Technical_Architecture.md) - Components, data model, request flows, and deployment boundaries
 
 ## License
 
-The project declares the MIT License.
+MIT License.
 
 ---
 

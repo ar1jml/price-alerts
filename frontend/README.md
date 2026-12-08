@@ -1,5 +1,49 @@
-# Vue 3 + Vite
+# Price Alerts Frontend
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+The frontend is a Vue 3 single-page application built with Vite. It provides account authentication, product watch management, dashboard summaries, store information, price history, alerts, settings, and administrator account management.
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+## Prerequisites
+
+- Node.js and npm
+- The FastAPI backend running locally or reachable over HTTPS
+
+## Configuration
+
+Copy `.env.example` to `.env` and set:
+
+```dotenv
+VITE_API_BASE_URL=http://127.0.0.1:8000
+```
+
+`VITE_API_BASE_URL` is required at application startup.
+
+## Development
+
+```powershell
+npm install
+npm run dev
+```
+
+The Vite development server reports its local URL, normally `http://127.0.0.1:5173`.
+
+## Validation
+
+```powershell
+npm run test:run
+npm run build
+```
+
+## Application routes
+
+| Route | Purpose |
+| --- | --- |
+| `/login` | Sign in |
+| `/register` | Create an account |
+| `/reset-password` | Complete a password reset |
+| `/dashboard` | Dashboard summary |
+| `/dashboard/products` | Product watch management |
+| `/price-history` | Recorded price observations |
+| `/dashboard/stores` | Monitored store domains |
+| `/dashboard/alerts` | Alert inbox |
+| `/dashboard/settings` | Profile, notification, push, and avatar settings |
+| `/dashboard/users` | Administrator account management |
