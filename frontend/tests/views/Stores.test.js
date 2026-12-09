@@ -13,6 +13,8 @@ function jsonResponse(body, status = 200) {
 
 describe('Stores view', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-07T12:00:00Z'))
     localStorage.setItem('access_token', 'test-token')
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([
       {
@@ -33,6 +35,7 @@ describe('Stores view', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     localStorage.clear()
     vi.unstubAllGlobals()
   })
