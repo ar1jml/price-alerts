@@ -232,7 +232,11 @@ const totalProducts = computed(() => {
 const recentUpdates = computed(() => {
   const since = Date.now() - 24 * 60 * 60 * 1000
   return stores.value.filter(
-    store => store.last_checked_at && new Date(store.last_checked_at).getTime() >= since
+    store => {
+      if (!store.last_checked_at) return false
+      const checkedAt = new Date(store.last_checked_at).getTime()
+      return Number.isFinite(checkedAt) && checkedAt >= since
+    }
   ).length
 })
 
