@@ -1,0 +1,26 @@
+services:
+  - type: cron
+    name: price-alerts-price-check
+    runtime: python
+    region: oregon
+    schedule: "0 */2 * * *"
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.tasks.run_price_checks
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: DATABASE_URL
+        sync: false
+      - key: EBAY_CLIENT_ID
+        sync: false
+      - key: EBAY_CLIENT_SECRET
+        sync: false
+      - key: EBAY_API_BASE_URL
+        sync: false
+      - key: EBAY_MARKETPLACE_ID
+        value: EBAY_US
+      - key: EBAY_SCOPE
+        value: https://api.ebay.com/oauth/api_scope
+      - key: EBAY_REQUEST_TIMEOUT_SECONDS
+        value: "10"
