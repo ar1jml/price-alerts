@@ -226,6 +226,19 @@ The worker:
 
 Deploy one external two-hour scheduler. Do not run duplicate scheduler entries or start the worker inside FastAPI lifespan handlers.
 
+### Render Cron job
+
+The repository includes a Render Blueprint in `render.yaml` for a two-hour price-check Cron job. Before deploying it:
+
+1. Change the Blueprint's `region` to match the existing Render PostgreSQL database. The current value, `oregon`, is Render's default and may not match your database.
+2. Create or update the Blueprint from this repository and review the Cron service plan and cost before applying it.
+3. Set `DATABASE_URL` to the same private PostgreSQL connection string used by the API.
+4. Set the eBay client ID, secret, and API base URL as a matching credential set. Use the Sandbox host and credentials only for Sandbox listings; switch to production credentials and `https://api.ebay.com` before live operation.
+5. Add the API service's SMTP and VAPID environment variables to the Cron service if scheduled checks should deliver email or browser-push notifications.
+6. Run the Cron job once from Render and inspect its logs and database observations before relying on its recurring schedule.
+
+The Cron schedule is interpreted in UTC. Disable the local Windows task (`PriceAlerts-PriceCheck`) once the production schedule is active. The PostgreSQL advisory lock prevents simultaneous runs, but it does not prevent duplicate sequential schedules.
+
 Example Windows Task Scheduler:
 
 - Program: the virtual-environment Python executable
