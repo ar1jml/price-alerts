@@ -70,7 +70,7 @@
     <div class="product-card">
       <div class="product-info">
         <div class="product-image">
-          📦
+          <font-awesome-icon icon="box" aria-hidden="true" />
         </div>
 
         <div>
@@ -130,41 +130,12 @@
         </div>
       </div>
 
-      <div v-if="chartCoordinates.length" class="chart">
-        <div class="y-axis" aria-hidden="true">
-          <span v-for="label in chartLabels" :key="label">{{ formatStat(label) }}</span>
-        </div>
-        <div class="chart-area">
-          <div v-for="line in 5" :key="line" class="grid-line" :class="`line-${line}`"></div>
-          <svg
-            viewBox="0 0 800 300"
-            preserveAspectRatio="none"
-            class="price-chart"
-            role="img"
-            :aria-label="`${selectedWatch.name} price history chart`"
-          >
-            <polyline
-              v-if="chartCoordinates.length > 1"
-              :points="chartPoints"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-            <circle
-              v-for="(point, index) in chartCoordinates"
-              :key="chartHistory[index].id"
-              :cx="point.x"
-              :cy="point.y"
-              r="5"
-            />
-          </svg>
-          <div class="x-axis">
-            <span>{{ chartHistory.length ? formatShortDate(chartHistory[0].observed_at) : '' }}</span>
-            <span>{{ chartHistory.length > 1 ? formatShortDate(chartHistory[chartHistory.length - 1].observed_at) : '' }}</span>
-          </div>
-        </div>
+      <div v-if="chartPoints.length" class="chart">
+        <PriceLineChart
+          :points="chartPoints"
+          :currency="currentPrice?.currency ?? selectedWatch.currency"
+          :aria-label="`${selectedWatch.name} price history chart`"
+        />
       </div>
       <p v-else class="empty-state">No price checks in this period yet.</p>
     </div>
@@ -221,6 +192,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import PriceLineChart from '../components/PriceLineChart.vue'
 import { listProductWatchPriceHistory, listProductWatches } from '../services/api'
 
 const watches = ref([])
@@ -265,31 +237,14 @@ const priceChange = computed(() => {
   return ((prices.value[0] - oldest) / oldest) * 100
 })
 
-const chartCoordinates = computed(() => {
-  const values = chartHistory.value.map(record => Number(record.price))
-  if (!values.length) return []
-
-  const minimum = Math.min(...values)
-  const maximum = Math.max(...values)
-  const range = maximum - minimum || Math.max(maximum * 0.02, 1)
-  return values.map((value, index) => ({
-    x: values.length === 1 ? 400 : (index / (values.length - 1)) * 800,
-    y: 270 - ((value - minimum) / range) * 240,
-  }))
-})
-
 const chartPoints = computed(() =>
-  chartCoordinates.value.map(point => `${point.x},${point.y}`).join(' '),
+  chartHistory.value
+    .map(record => ({
+      label: formatShortDate(record.observed_at),
+      value: Number(record.price),
+    }))
+    .filter(point => point.label && Number.isFinite(point.value)),
 )
-
-const chartLabels = computed(() => {
-  if (!chartHistory.value.length) return []
-  const values = chartHistory.value.map(record => Number(record.price))
-  const minimum = Math.min(...values)
-  const maximum = Math.max(...values)
-  const range = maximum - minimum || Math.max(maximum * 0.02, 1)
-  return Array.from({ length: 5 }, (_, index) => maximum - (range * index) / 4)
-})
 
 onMounted(loadWatches)
 
@@ -584,74 +539,7 @@ function changeLabel(index) {
 }
 
 .chart {
-  display: flex;
   height: 330px;
-}
-
-.y-axis {
-  width: 55px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding-bottom: 30px;
-  color: #9ca3af;
-  font-size: 12px;
-}
-
-.chart-area {
-  position: relative;
-  flex: 1;
-}
-
-.grid-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed #e5e7eb;
-}
-
-.line-1 {
-  top: 0;
-}
-
-.line-2 {
-  top: 25%;
-}
-
-.line-3 {
-  top: 50%;
-}
-
-.line-4 {
-  top: 75%;
-}
-
-.line-5 {
-  top: 100%;
-}
-
-.price-chart {
-  position: absolute;
-  inset: 0 0 30px 0;
-  width: 100%;
-  height: calc(100% - 30px);
-  color: #2563eb;
-  overflow: visible;
-}
-
-.price-chart circle {
-  fill: currentColor;
-}
-
-.x-axis {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  color: #9ca3af;
-  font-size: 12px;
 }
 
 .history-card {

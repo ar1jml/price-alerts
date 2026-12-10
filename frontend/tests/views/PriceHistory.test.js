@@ -6,7 +6,16 @@ vi.mock('../../src/services/api', () => ({
   listProductWatches: vi.fn(),
 }))
 
+vi.mock('vue-echarts', () => ({
+  default: {
+    name: 'VChart',
+    props: ['option', 'initOptions', 'autoresize'],
+    template: '<div class="echarts-stub"></div>',
+  },
+}))
+
 import PriceHistory from '../../src/views/PriceHistory.vue'
+import PriceLineChart from '../../src/components/PriceLineChart.vue'
 import {
   listProductWatchPriceHistory,
   listProductWatches,
@@ -40,6 +49,10 @@ function observations(watch, prices) {
   }))
 }
 
+function mountPriceHistory() {
+  return mount(PriceHistory)
+}
+
 describe('Price history', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -52,7 +65,7 @@ describe('Price history', () => {
   })
 
   it('loads real watches, history, stats, and chart points', async () => {
-    const wrapper = mount(PriceHistory)
+    const wrapper = mountPriceHistory()
     await flushPromises()
 
     expect(listProductWatches).toHaveBeenCalledOnce()
@@ -60,13 +73,15 @@ describe('Price history', () => {
     expect(wrapper.text()).toContain('Wireless Headphones')
     expect(wrapper.text()).toContain('USD 65.50')
     expect(wrapper.text()).toContain('USD 70.00')
-    expect(wrapper.findAll('.price-chart circle')).toHaveLength(2)
+    const chart = wrapper.findComponent(PriceLineChart)
+    expect(chart.props('points').map(point => point.value)).toEqual([70, 65.5])
+    expect(chart.props('currency')).toBe('USD')
     expect(wrapper.find('tbody').text()).toContain('ebay us')
     expect(wrapper.text()).not.toContain('iPhone 15')
   })
 
   it('loads history for the selected watch and applies the period filter', async () => {
-    const wrapper = mount(PriceHistory)
+    const wrapper = mountPriceHistory()
     await flushPromises()
 
     await wrapper.find('#history-product').setValue('2')
@@ -88,7 +103,7 @@ describe('Price history', () => {
       .mockRejectedValueOnce(new Error('Could not load history'))
       .mockResolvedValueOnce(observations(firstWatch, [65.5]))
 
-    const wrapper = mount(PriceHistory)
+    const wrapper = mountPriceHistory()
     await flushPromises()
     expect(wrapper.find('[role="alert"]').text()).toContain('Could not load history')
 
@@ -102,7 +117,7 @@ describe('Price history', () => {
 
   it('shows a useful empty state when the account has no watches', async () => {
     listProductWatches.mockResolvedValue([])
-    const wrapper = mount(PriceHistory)
+    const wrapper = mountPriceHistory()
     await flushPromises()
 
     expect(wrapper.text()).toContain('You have no product watches yet')

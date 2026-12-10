@@ -5,8 +5,17 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
+vi.mock('vue-echarts', () => ({
+  default: {
+    name: 'VChart',
+    props: ['option', 'initOptions', 'autoresize'],
+    template: '<div class="echarts-stub"></div>',
+  },
+}))
+
 import Dashboard from '../../src/views/Dashboard.vue'
 import DashboardHome from '../../src/views/DashboardHome.vue'
+import PriceLineChart from '../../src/components/PriceLineChart.vue'
 import { currentUser } from '../../src/services/api'
 import { alerts } from '../../src/services/alerts'
 
@@ -241,7 +250,9 @@ describe('Dashboard profile display', () => {
       '1',
       '2',
     ])
-    expect(wrapper.find('.chart polyline').attributes('points')).toBe('0,30 700,230')
+    const chart = wrapper.findComponent(PriceLineChart)
+    expect(chart.props('points').map(point => point.value)).toEqual([80, 65])
+    expect(chart.props('currency')).toBe('USD')
     expect(wrapper.find('.product-row').text()).toContain('Wireless Headphones')
     expect(wrapper.find('.product-price').text()).toBe('USD 65.00')
     expect(wrapper.find('.alert-row').text()).toContain('reached its target price')

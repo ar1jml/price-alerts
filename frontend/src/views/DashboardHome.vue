@@ -18,7 +18,7 @@
 
       <div class="stat-card">
         <div class="stat-icon">
-          📦
+          <font-awesome-icon icon="box" aria-hidden="true" />
         </div>
 
         <div>
@@ -29,7 +29,7 @@
 
       <div class="stat-card">
         <div class="stat-icon">
-          🏪
+          <font-awesome-icon icon="store" aria-hidden="true" />
         </div>
 
         <div>
@@ -40,7 +40,7 @@
 
       <div class="stat-card">
         <div class="stat-icon">
-          🔔
+          <font-awesome-icon icon="bell" aria-hidden="true" />
         </div>
 
         <div>
@@ -51,7 +51,7 @@
 
       <div class="stat-card">
         <div class="stat-icon">
-          📈
+          <font-awesome-icon icon="chart-line" aria-hidden="true" />
         </div>
 
         <div>
@@ -104,40 +104,12 @@
           {{ error }}
           <button type="button" @click="loadSummary">Retry</button>
         </p>
-        <div v-else-if="chartPoints" class="chart">
-          <svg
-            viewBox="0 0 700 260"
-            preserveAspectRatio="none"
-            role="img"
+        <div v-else-if="chartPoints.length" class="chart">
+          <PriceLineChart
+            :points="chartPoints"
+            :currency="selectedTrendCurrency"
             :aria-label="`${selectedTrendCurrency} average product prices over time`"
-          >
-            <line x1="0" y1="40" x2="700" y2="40" />
-            <line x1="0" y1="90" x2="700" y2="90" />
-            <line x1="0" y1="140" x2="700" y2="140" />
-            <line x1="0" y1="190" x2="700" y2="190" />
-            <line x1="0" y1="240" x2="700" y2="240" />
-            <polyline
-              :points="chartPoints"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-            <circle
-              v-for="(point, index) in chartCoordinates"
-              :key="index"
-              :cx="point.x"
-              :cy="point.y"
-              r="4"
-            />
-          </svg>
-          <div class="chart-labels">
-            <span>{{ trendPoints[0] ? formatShortDate(trendPoints[0].day) : '' }}</span>
-            <span v-if="trendPoints.length > 1">
-              {{ formatShortDate(trendPoints[trendPoints.length - 1].day) }}
-            </span>
-          </div>
+          />
         </div>
         <p v-else class="dashboard-state">No saved price checks for this period yet.</p>
       </div>
@@ -215,7 +187,7 @@
           class="alert-row"
         >
           <div class="alert-icon">
-            🔔
+            <font-awesome-icon icon="bell" aria-hidden="true" />
           </div>
           <div class="alert-content">
             <strong>{{ alert.product_name }} reached its target price</strong>
@@ -235,6 +207,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import PriceLineChart from '../components/PriceLineChart.vue'
 import { currentUser, loadDashboardSummary } from '../services/api'
 
 const periodDays = ref(7)
@@ -252,23 +225,13 @@ const trendPoints = computed(() =>
     .filter(point => point.currency === selectedTrendCurrency.value)
     .sort((left, right) => left.day.localeCompare(right.day)),
 )
-const chartCoordinates = computed(() => {
-  const prices = trendPoints.value.map(point => Number(point.average_price))
-  if (!prices.length) return []
-
-  const minimum = Math.min(...prices)
-  const maximum = Math.max(...prices)
-  const range = maximum - minimum || Math.max(maximum * 0.02, 1)
-  return prices
-    .map((price, index) => ({
-      x: prices.length === 1 ? 350 : (index / (prices.length - 1)) * 700,
-      y: 230 - ((price - minimum) / range) * 200,
-    }))
-})
 const chartPoints = computed(() =>
-  chartCoordinates.value
-    .map(point => `${point.x},${point.y}`)
-    .join(' '),
+  trendPoints.value
+    .map(point => ({
+      label: formatShortDate(point.day),
+      value: Number(point.average_price),
+    }))
+    .filter(point => point.label && Number.isFinite(point.value)),
 )
 
 const currentDate = computed(() => {
@@ -487,30 +450,8 @@ function formatDate(value) {
   outline: none;
 }
 
-/* CHART */
-
 .chart {
   height: 270px;
-
-  position: relative;
-}
-
-.chart svg {
-  width: 100%;
-  height: 240px;
-}
-
-.chart line {
-  stroke: #e5e7eb;
-  stroke-width: 1;
-}
-
-.chart polyline {
-  color: #2563eb;
-}
-
-.chart circle {
-  fill: #2563eb;
 }
 
 .chart-filters {
@@ -548,18 +489,6 @@ function formatDate(value) {
 
 .product-info a:hover {
   color: #2563eb;
-}
-
-.chart-labels {
-  display: flex;
-
-  justify-content: space-between;
-
-  padding: 0 5px;
-
-  color: #9ca3af;
-
-  font-size: 12px;
 }
 
 /* PRODUCTS */
