@@ -13,7 +13,7 @@
 
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon">📦</div>
+        <div class="stat-icon"><font-awesome-icon icon="box" aria-hidden="true" /></div>
         <div>
           <span>Total Watches</span>
           <strong>{{ watches.length }}</strong>
@@ -21,7 +21,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">👁</div>
+        <div class="stat-icon"><font-awesome-icon icon="eye" aria-hidden="true" /></div>
         <div>
           <span>Active</span>
           <strong>{{ activeWatches }}</strong>
@@ -29,7 +29,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">⏸</div>
+        <div class="stat-icon"><font-awesome-icon icon="pause" aria-hidden="true" /></div>
         <div>
           <span>Paused</span>
           <strong>{{ pausedWatches }}</strong>

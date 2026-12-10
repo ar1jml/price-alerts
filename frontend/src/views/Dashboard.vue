@@ -32,7 +32,7 @@
           exact-active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">▦</span>
+          <span class="nav-icon"><font-awesome-icon icon="chart-column" aria-hidden="true" /></span>
           <span>Dashboard</span>
         </router-link>
 
@@ -43,7 +43,7 @@
           active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">□</span>
+          <span class="nav-icon"><font-awesome-icon icon="box" aria-hidden="true" /></span>
           <span>Products</span>
         </router-link>
 
@@ -54,7 +54,7 @@
           active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">⌂</span>
+          <span class="nav-icon"><font-awesome-icon icon="store" aria-hidden="true" /></span>
           <span>Stores</span>
         </router-link>
 
@@ -65,7 +65,7 @@
           active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">♢</span>
+          <span class="nav-icon"><font-awesome-icon icon="bell" aria-hidden="true" /></span>
           <span>Alerts</span>
         </router-link>
 
@@ -76,7 +76,7 @@
           active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">↗</span>
+          <span class="nav-icon"><font-awesome-icon icon="chart-line" aria-hidden="true" /></span>
           <span>Price History</span>
         </router-link>
 
@@ -88,7 +88,7 @@
           active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">♙</span>
+          <span class="nav-icon"><font-awesome-icon icon="users" aria-hidden="true" /></span>
           <span>Users</span>
         </router-link>
 
@@ -105,7 +105,7 @@
           exact-active-class="nav-item-active"
           @click="mobileMenuOpen = false"
         >
-          <span class="nav-icon">⚙</span>
+          <span class="nav-icon"><font-awesome-icon icon="gear" aria-hidden="true" /></span>
           <span>Settings</span>
         </router-link>
 
@@ -115,7 +115,7 @@
           class="nav-item logout-button"
           @click="logout"
         >
-          <span class="nav-icon">↪</span>
+          <span class="nav-icon"><font-awesome-icon icon="right-from-bracket" aria-hidden="true" /></span>
           <span>Logout</span>
         </button>
 
@@ -135,12 +135,12 @@
           aria-label="Open menu"
           @click="mobileMenuOpen = !mobileMenuOpen"
         >
-          ☰
+          <font-awesome-icon icon="bars" aria-hidden="true" />
         </button>
 
         <!-- Search -->
         <div class="search-wrapper">
-          <span class="search-icon">⌕</span>
+          <span class="search-icon"><font-awesome-icon icon="magnifying-glass" aria-hidden="true" /></span>
 
           <input
             v-model="searchQuery"
@@ -163,19 +163,7 @@
               :aria-expanded="notificationPanelOpen"
               @click="toggleNotificationPanel"
             >
-              <svg
-                class="notification-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                <path d="M10 21h4" />
-              </svg>
+              <font-awesome-icon class="notification-icon" icon="bell" aria-hidden="true" />
               <span v-if="hasUnreadAlerts" class="notification-dot" aria-hidden="true"></span>
             </button>
 
@@ -219,7 +207,7 @@
                       class="notification-item-icon drop"
                       aria-hidden="true"
                     >
-                      ↓
+                      <font-awesome-icon icon="arrow-down" aria-hidden="true" />
                     </span>
                     <span class="notification-item-content">
                       <span class="notification-message">
@@ -244,7 +232,7 @@
                     title="Dismiss notification"
                     @click="dismissNotification(alert)"
                   >
-                    ×
+                    <font-awesome-icon icon="xmark" aria-hidden="true" />
                   </button>
                 </div>
               </div>

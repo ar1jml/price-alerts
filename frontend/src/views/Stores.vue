@@ -13,7 +13,7 @@
     <div class="stats-grid">
 
       <div class="stat-card">
-        <div class="stat-icon">🏪</div>
+        <div class="stat-icon"><font-awesome-icon icon="store" aria-hidden="true" /></div>
 
         <div>
           <span>Tracked Stores</span>
@@ -22,7 +22,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">✓</div>
+        <div class="stat-icon"><font-awesome-icon icon="circle-check" aria-hidden="true" /></div>
 
         <div>
           <span>Stores With Active Watches</span>
@@ -31,7 +31,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">📦</div>
+        <div class="stat-icon"><font-awesome-icon icon="box" aria-hidden="true" /></div>
 
         <div>
           <span>Products Tracked</span>
@@ -40,7 +40,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">🔄</div>
+        <div class="stat-icon"><font-awesome-icon icon="arrows-rotate" aria-hidden="true" /></div>
 
         <div>
           <span>Updated in Last 24 Hours</span>
@@ -69,7 +69,7 @@
       <div class="filters">
 
         <div class="search-box">
-          <span>⌕</span>
+          <span><font-awesome-icon icon="magnifying-glass" aria-hidden="true" /></span>
 
           <input
             v-model="searchQuery"
@@ -164,7 +164,7 @@
             <tr v-if="filteredStores.length === 0">
               <td colspan="5">
                 <div class="empty-state">
-                  <div>🏪</div>
+                  <div><font-awesome-icon icon="store" aria-hidden="true" /></div>
                   <h3>{{ stores.length ? 'No stores found' : 'No product stores yet' }}</h3>
                   <p>
                     {{ stores.length

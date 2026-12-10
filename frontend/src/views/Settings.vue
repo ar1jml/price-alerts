@@ -1,4 +1,4 @@
-ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);<template>
+<template>
   <div class="settings-page">
     <!-- Page Header -->
     <div class="page-header">
@@ -191,45 +191,33 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(80);ALTER TABLE us
       </div>
     </section>
 
-    <!-- Preferences -->
+    <!-- Appearance -->
     <section class="settings-card">
       <div class="section-header">
         <div>
-          <h2>Preferences</h2>
-          <p>Customize how PriceTrack works for you.</p>
+          <h2>Appearance</h2>
+          <p>Choose how PriceTrack looks on this browser.</p>
         </div>
       </div>
 
-      <div class="form-grid">
-
+      <div class="form-grid appearance-grid">
         <div class="form-group">
-          <label>Currency</label>
-
-          <select v-model="preferences.currency">
-            <option value="USD">USD - US Dollar</option>
-            <option value="ETB">ETB - Ethiopian Birr</option>
-            <option value="EUR">EUR - Euro</option>
-            <option value="GBP">GBP - British Pound</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Theme</label>
-
-          <select v-model="preferences.theme">
+          <label for="theme-choice">Theme</label>
+          <select id="theme-choice" v-model="preferences.theme" @change="savePreferences">
             <option value="light">Light</option>
             <option value="dark">Dark</option>
             <option value="system">System Default</option>
           </select>
+          <small>Changes apply immediately and are saved on this browser.</small>
         </div>
-
       </div>
 
-      <div class="card-footer">
-        <button class="primary-btn" @click="savePreferences">
-          Save Preferences
-        </button>
-      </div>
+      <p v-if="appearanceError" class="profile-message is-error" role="alert">
+        {{ appearanceError }}
+      </p>
+      <p v-else-if="appearanceMessage" class="profile-message is-success" role="status">
+        {{ appearanceMessage }}
+      </p>
     </section>
 
     <!-- Danger Zone -->
@@ -270,6 +258,7 @@ import {
   updateNotificationPreferences,
   uploadAvatar,
 } from '../services/api'
+import { getThemePreference, saveThemePreference } from '../services/theme'
 
 const firstName = ref('')
 const selectedAvatar = ref(null)
@@ -296,10 +285,11 @@ const notificationMessage = ref('')
 const notificationError = ref('')
 const isSavingNotifications = ref(false)
 let vapidPublicKey = ''
+const appearanceMessage = ref('')
+const appearanceError = ref('')
 
 const preferences = reactive({
-  currency: 'USD',
-  theme: 'light'
+  theme: getThemePreference(),
 })
 
 const initials = computed(() => {
@@ -311,10 +301,10 @@ onMounted(async () => {
   try {
     const user = await loadCurrentUser()
     firstName.value = user.first_name ?? ''
-    const preferences = await loadNotificationPreferences()
-    notifications.email = preferences.email_notifications_enabled
-    notifications.browser = preferences.browser_notifications_enabled
-    vapidPublicKey = preferences.vapid_public_key ?? ''
+    const notificationPreferences = await loadNotificationPreferences()
+    notifications.email = notificationPreferences.email_notifications_enabled
+    notifications.browser = notificationPreferences.browser_notifications_enabled
+    vapidPublicKey = notificationPreferences.vapid_public_key ?? ''
   } catch (error) {
     profileError.value = error instanceof Error
       ? error.message
@@ -403,8 +393,16 @@ function changePassword() {
 }
 
 function savePreferences() {
-  console.log('Preferences saved:', preferences)
-  alert('Preferences saved successfully.')
+  appearanceMessage.value = ''
+  appearanceError.value = ''
+  try {
+    saveThemePreference(preferences.theme)
+    appearanceMessage.value = 'Theme saved.'
+  } catch (error) {
+    appearanceError.value = error instanceof Error
+      ? error.message
+      : 'Unable to save the theme.'
+  }
 }
 
 async function saveNotifications() {
@@ -500,55 +498,55 @@ function deactivateAccount() {
 
 <style scoped>
 .settings-page {
-  padding: 36px 40px 60px;
-  max-width: 1200px;
+  padding: 24px 28px 48px;
+  max-width: 960px;
   margin: 0 auto;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: system-ui, 'Segoe UI', sans-serif;
 }
 
 /* Header */
 
 .page-header {
-  margin-bottom: 28px;
+  margin-bottom: 20px;
 }
 
 .page-header h1 {
   margin: 0 0 8px;
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
-  color: #111827;
+  color: var(--app-text);
 }
 
 .page-header p {
   margin: 0;
-  color: #6b7280;
+  color: var(--app-muted);
   font-size: 16px;
 }
 
 /* Cards */
 
 .settings-card {
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  margin-bottom: 24px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  margin-bottom: 16px;
   overflow: hidden;
 }
 
 .section-header {
-  padding: 24px 28px;
-  border-bottom: 1px solid #edf1f5;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--app-border);
 }
 
 .section-header h2 {
   margin: 0 0 6px;
   font-size: 20px;
-  color: #172033;
+  color: var(--app-text);
 }
 
 .section-header p {
   margin: 0;
-  color: #7a8494;
+  color: var(--app-muted);
   font-size: 14px;
 }
 
@@ -557,8 +555,12 @@ function deactivateAccount() {
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 22px;
-  padding: 26px 28px;
+  gap: 16px;
+  padding: 18px 22px;
+}
+
+.appearance-grid {
+  grid-template-columns: minmax(0, 360px);
 }
 
 .form-group {
@@ -570,19 +572,19 @@ function deactivateAccount() {
 .form-group label {
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--app-text);
 }
 
 .form-group input,
 .form-group select {
-  height: 46px;
-  border: 1px solid #d8dee8;
+  height: 42px;
+  border: 1px solid var(--app-border);
   border-radius: 8px;
-  padding: 0 14px;
+  padding: 0 12px;
   font-family: inherit;
   font-size: 15px;
-  color: #273142;
-  background: white;
+  color: var(--app-text);
+  background: var(--app-input);
   outline: none;
 }
 
@@ -593,11 +595,11 @@ function deactivateAccount() {
 }
 
 .form-group input[readonly] {
-  background: #f8fafc;
+  background: var(--app-surface-muted);
 }
 
 .form-group small {
-  color: #7a8494;
+  color: var(--app-muted);
   font-size: 12px;
 }
 
@@ -610,9 +612,9 @@ function deactivateAccount() {
 /* Profile */
 
 .profile-preview {
-  margin: 0 28px 24px;
-  padding: 18px;
-  background: #f8fafc;
+  margin: 0 22px 18px;
+  padding: 14px;
+  background: var(--app-surface-muted);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -641,7 +643,7 @@ function deactivateAccount() {
 }
 
 .profile-message {
-  margin: 0 28px 18px;
+  margin: 0 22px 16px;
   font-size: 14px;
 }
 
@@ -665,20 +667,20 @@ function deactivateAccount() {
 }
 
 .profile-preview strong {
-  color: #172033;
+  color: var(--app-text);
   font-size: 16px;
 }
 
 .profile-preview span {
-  color: #7a8494;
+  color: var(--app-muted);
   font-size: 14px;
 }
 
 /* Footer */
 
 .card-footer {
-  padding: 18px 28px;
-  border-top: 1px solid #edf1f5;
+  padding: 14px 22px;
+  border-top: 1px solid var(--app-border);
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -719,11 +721,11 @@ function deactivateAccount() {
 /* Notification settings */
 
 .settings-list {
-  padding: 8px 28px;
+  padding: 6px 22px;
 }
 
 .setting-row {
-  min-height: 76px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -743,12 +745,12 @@ function deactivateAccount() {
 
 .setting-row strong {
   font-size: 15px;
-  color: #273142;
+  color: var(--app-text);
 }
 
 .setting-row span {
   font-size: 13px;
-  color: #7a8494;
+  color: var(--app-muted);
 }
 
 /* Switch */
@@ -810,7 +812,7 @@ function deactivateAccount() {
 }
 
 .danger-row {
-  padding: 22px 28px;
+  padding: 18px 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -847,7 +849,7 @@ function deactivateAccount() {
 
 @media (max-width: 800px) {
   .settings-page {
-    padding: 24px 18px 40px;
+    padding: 20px 16px 36px;
   }
 
   .form-grid {

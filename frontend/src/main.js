@@ -1,6 +1,8 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
+import './theme.css'
+import { initializeTheme } from './services/theme'
 
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { library } from '@fortawesome/fontawesome-svg-core'
@@ -22,7 +24,14 @@ import {
   faEye,
   faEyeSlash,
   faBell,
-  faEnvelope
+  faEnvelope,
+  faArrowDown,
+  faArrowsRotate,
+  faBars,
+  faCircleCheck,
+  faPause,
+  faTriangleExclamation,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 
 library.add(
@@ -42,8 +51,17 @@ library.add(
   faEye,
   faEyeSlash,
   faBell,
-  faEnvelope
+  faEnvelope,
+  faArrowDown,
+  faArrowsRotate,
+  faBars,
+  faCircleCheck,
+  faPause,
+  faTriangleExclamation,
+  faXmark,
 )
+
+initializeTheme()
 
 const app = createApp(App)
 

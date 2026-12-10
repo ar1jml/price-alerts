@@ -22,7 +22,7 @@
     <!-- Alert Summary -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon warning">!</div>
+        <div class="stat-icon warning"><font-awesome-icon icon="triangle-exclamation" aria-hidden="true" /></div>
         <div>
           <span>Unread Alerts</span>
           <strong>{{ activeAlerts }}</strong>
@@ -30,7 +30,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon drop">↓</div>
+        <div class="stat-icon drop"><font-awesome-icon icon="arrow-down" aria-hidden="true" /></div>
         <div>
           <span>Target Reached</span>
           <strong>{{ alerts.length }}</strong>
@@ -38,7 +38,7 @@
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon read">✓</div>
+        <div class="stat-icon read"><font-awesome-icon icon="circle-check" aria-hidden="true" /></div>
         <div>
           <span>Read Alerts</span>
           <strong>{{ readAlerts }}</strong>
@@ -83,7 +83,7 @@
             'drop'
           ]"
         >
-          <span aria-hidden="true">↓</span>
+          <font-awesome-icon icon="arrow-down" aria-hidden="true" />
         </div>
 
         <!-- Alert Content -->
@@ -143,7 +143,7 @@
         v-else-if="filteredAlerts.length === 0"
         class="empty-state"
       >
-        <div class="empty-icon">🔔</div>
+        <div class="empty-icon"><font-awesome-icon icon="bell" aria-hidden="true" /></div>
         <h3>No alerts found</h3>
         <p>There are no alerts matching your current filter.</p>
       </div>

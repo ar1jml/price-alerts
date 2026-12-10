@@ -22,6 +22,8 @@ describe('Settings avatar upload', () => {
   afterEach(() => {
     localStorage.clear()
     currentUser.value = null
+    document.documentElement.removeAttribute('data-theme')
+    document.documentElement.style.removeProperty('color-scheme')
     vi.unstubAllGlobals()
   })
 
@@ -106,5 +108,51 @@ describe('Settings avatar upload', () => {
     expect(JSON.parse(options.body)).toEqual({ first_name: 'Arafat' })
     expect(wrapper.find('.profile-preview strong').text()).toBe('Arafat')
     expect(wrapper.text()).toContain('First name saved.')
+  })
+
+  it('applies and persists the selected theme in this browser', async () => {
+    fetch
+      .mockResolvedValueOnce(jsonResponse({
+        id: 1,
+        first_name: 'Arafat',
+        email: 'shopper@example.com',
+        avatar_url: null,
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        email_notifications_enabled: true,
+        browser_notifications_enabled: true,
+        browser_push_supported: false,
+        vapid_public_key: null,
+      }))
+
+    const wrapper = mount(Settings)
+    await flushPromises()
+    await wrapper.find('#theme-choice').setValue('dark')
+
+    expect(localStorage.getItem('price-alerts-theme')).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(wrapper.find('[role="status"]').text()).toBe('Theme saved.')
+  })
+
+  it('loads the saved browser theme preference', async () => {
+    localStorage.setItem('price-alerts-theme', 'dark')
+    fetch
+      .mockResolvedValueOnce(jsonResponse({
+        id: 1,
+        first_name: 'Arafat',
+        email: 'shopper@example.com',
+        avatar_url: null,
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        email_notifications_enabled: true,
+        browser_notifications_enabled: true,
+        browser_push_supported: false,
+        vapid_public_key: null,
+      }))
+
+    const wrapper = mount(Settings)
+    await flushPromises()
+
+    expect(wrapper.find('#theme-choice').element.value).toBe('dark')
   })
 })

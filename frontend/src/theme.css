@@ -1,0 +1,206 @@
+:root {
+  color-scheme: light;
+  --app-background: #f3f4f6;
+  --app-surface: #ffffff;
+  --app-surface-muted: #f9fafb;
+  --app-text: #111827;
+  --app-muted: #6b7280;
+  --app-border: #e5e7eb;
+  --app-input: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-background: #0f172a;
+  --app-surface: #111827;
+  --app-surface-muted: #1f2937;
+  --app-text: #f3f4f6;
+  --app-muted: #9ca3af;
+  --app-border: #374151;
+  --app-input: #111827;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  background: var(--app-background);
+  color: var(--app-text);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+#app .stat-icon {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+html[data-theme='dark'] #app :is(
+  .dashboard,
+  .dashboard-home,
+  .settings-page,
+  .products-page,
+  .stores-page,
+  .alerts-page,
+  .users-page,
+  .price-history-page
+) {
+  background-color: var(--app-background);
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app :is(
+  .sidebar,
+  .topbar,
+  .notification-panel,
+  .notification-item,
+  .settings-card,
+  .profile-preview,
+  .stat-card,
+  .card,
+  .products-card,
+  .table-card,
+  .stores-card,
+  .alerts-card,
+  .filters-card,
+  .users-card,
+  .filters,
+  .alert-item,
+  .product-row,
+  .modal
+) {
+  background-color: var(--app-surface);
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app .stat-icon {
+  background-color: #1e3a5f;
+  color: #93c5fd;
+}
+
+html[data-theme='dark'] #app :is(
+  .settings-page,
+  .dashboard,
+  .dashboard-home,
+  .products-page,
+  .stores-page,
+  .alerts-page,
+  .users-page,
+  .price-history-page
+) :is(input, select, textarea) {
+  background-color: var(--app-input);
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app :is(
+  .settings-page,
+  .dashboard,
+  .dashboard-home,
+  .products-page,
+  .stores-page,
+  .alerts-page,
+  .users-page,
+  .price-history-page
+) :is(input, textarea)::placeholder {
+  color: var(--app-muted);
+}
+
+html[data-theme='dark'] #app :is(
+  h1,
+  h2,
+  h3,
+  strong,
+  label,
+  th
+) {
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app :is(
+  .page-header p,
+  .section-header p,
+  .profile-preview span,
+  .form-group small,
+  .setting-row span,
+  .date,
+  .last-update,
+  .notification-time,
+  .empty-state p
+) {
+  color: var(--app-muted);
+}
+
+html[data-theme='dark'] #app :is(
+  table,
+  th,
+  td,
+  tr,
+  .section-header,
+  .card-footer,
+  .setting-row
+) {
+  border-color: var(--app-border);
+}
+
+html[data-theme='dark'] #app :is(
+  th,
+  .section-header,
+  .table-header,
+  .profile-preview,
+  .search-wrapper input
+) {
+  background-color: var(--app-surface-muted);
+}
+
+html[data-theme='dark'] #app a {
+  color: #93c5fd;
+}
+
+html[data-theme='dark'] #app .nav-item {
+  color: var(--app-muted);
+}
+
+html[data-theme='dark'] #app .nav-item-active {
+  background-color: #1e3a5f;
+  color: #bfdbfe;
+}
+
+html[data-theme='dark'] #app :is(.login-page, .auth-page, .reset-page) {
+  background-color: var(--app-background);
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app :is(
+  .site-header,
+  .hero-panel,
+  .site-footer,
+  .auth-card,
+  .reset-card
+) {
+  background-color: var(--app-surface);
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app :is(.login-page, .auth-page, .reset-page) :is(input, select) {
+  background-color: var(--app-input);
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+html[data-theme='dark'] #app :is(.login-page, .auth-page, .reset-page) :is(h1, h2, h3, strong, label) {
+  color: var(--app-text);
+}

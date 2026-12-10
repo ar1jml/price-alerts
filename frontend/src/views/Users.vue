@@ -43,7 +43,7 @@
       <div class="users-toolbar">
 
         <div class="search-box">
-          <span>⌕</span>
+          <span><font-awesome-icon icon="magnifying-glass" aria-hidden="true" /></span>
 
           <input
             v-model="searchQuery"
@@ -503,7 +503,6 @@ function formatDate(value) {
   min-height: 100vh;
   padding: 48px;
   background: #f8fafc;
-  font-family: Georgia, 'Times New Roman', serif;
   color: #111827;
 }
 
