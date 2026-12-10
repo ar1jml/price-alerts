@@ -37,6 +37,7 @@ const routes = [
   {
     path: '/dashboard',
     component: Dashboard,
+    meta: { requiresAuth: true },
 
     children: [
       // Dashboard Home
@@ -86,6 +87,13 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.beforeEach((to) => {
+  if (to.matched.some((record) => record.meta.requiresAuth)
+    && !window.localStorage.getItem('access_token')) {
+    return { name: 'Login' }
+  }
 })
 
 export default router
