@@ -79,6 +79,12 @@ Sign in at `http://localhost:5173/register?mode=signin` using the email and pass
 
 The demo account includes three sample products, 30 days of price history for each, and one unread target-price alert. Open the Dashboard to try its 7-, 30-, and 90-day trends, or open Price History to switch products and date ranges. Sample product URLs use `example.com`; they do not represent live listings or support automatic price checks. Running the seed command again for the same account will not add duplicate sample watches.
 
+For local testing, use this email when prompted by the seed command and choose a disposable password:
+
+- Email: `user@example.com`
+
+The seed command asks you to enter the password twice. Use it only with a local development database; do not commit passwords or use them for production accounts.
+
 ## Documentation
 
 - [Product Requirements Document](./PRD.md) - Product scope, requirements, acceptance criteria, and release gaps
