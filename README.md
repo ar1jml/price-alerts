@@ -73,16 +73,11 @@ cd backend
 python -m app.tasks.seed_demo_data
 ```
 
-The seed command refuses database hosts other than `localhost`, `127.0.0.1`, or `::1`. It is for local development only and must not be used against a deployed database.
+The seed command refuses database hosts other than `localhost`, `127.0.0.1`, or `::1`. It is for local development only and must not be used against a deployed database. It prompts for a display name, login email, and password twice; password input is hidden and must be at least eight characters. You can choose your own credentials. If the email already belongs to a local account, enter that account's password to seed its demo data without changing the password.
 
-Sign in at `http://localhost:5173/register?mode=signin` with:
+Sign in at `http://localhost:5173/register?mode=signin` using the email and password entered during seeding. No email is sent by the seed command.
 
-| Field | Value |
-| --- | --- |
-| Email | `chart-demo@example.com` |
-| Password | `DemoCharts-2026!` |
-
-The demo account is named **Arafat** and includes three sample products, 30 days of price history for each, and one unread target-price alert. Open the Dashboard to try its 7-, 30-, and 90-day trends, or open Price History to switch products and date ranges. Sample product URLs use `example.com`; they do not represent live listings or support automatic price checks. Running the seed command again will not add duplicate sample watches.
+The demo account includes three sample products, 30 days of price history for each, and one unread target-price alert. Open the Dashboard to try its 7-, 30-, and 90-day trends, or open Price History to switch products and date ranges. Sample product URLs use `example.com`; they do not represent live listings or support automatic price checks. Running the seed command again for the same account will not add duplicate sample watches.
 
 ## Documentation
 

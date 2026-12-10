@@ -1,20 +1,20 @@
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
+from getpass import getpass
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.db.session import DATABASE_URL, SessionLocal
 from app.models.price_alert import PriceAlert
 from app.models.price_observation import PriceObservation
 from app.models.product_watch import ProductWatch
 from app.models.user import User
+from app.schemas.auth import UserCreate
 
-DEMO_EMAIL = "chart-demo@example.com"
-DEMO_PASSWORD = "DemoCharts-2026!"
-DEMO_NAME = "Arafat"
+DEFAULT_DEMO_NAME = "Test User"
 
 PRODUCTS = (
     {
@@ -59,28 +59,58 @@ def require_local_database(database_url: str) -> None:
         )
 
 
-def seed_demo_data(db: Session) -> bool:
-    user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
+def prompt_for_account() -> tuple[str, str, str]:
+    first_name = input(f"Display name [{DEFAULT_DEMO_NAME}]: ").strip()
+    email = input("Login email: ").strip()
+    password = getpass("Password (input hidden): ")
+    password_confirmation = getpass("Confirm password: ")
+
+    if password != password_confirmation:
+        raise ValueError("Passwords do not match.")
+
+    account = UserCreate(
+        first_name=first_name or DEFAULT_DEMO_NAME,
+        email=email,
+        password=password,
+    )
+    return account.first_name, str(account.email), account.password
+
+
+def seed_demo_data(
+    db: Session,
+    first_name: str,
+    email: str,
+    password: str,
+) -> bool:
+    user = db.scalar(select(User).where(User.email == email))
     if user is None:
         user = User(
-            first_name=DEMO_NAME,
-            email=DEMO_EMAIL,
-            hashed_password=hash_password(DEMO_PASSWORD),
+            first_name=first_name,
+            email=email,
+            hashed_password=hash_password(password),
             role="user",
             is_active=True,
         )
         db.add(user)
         db.flush()
     else:
-        user.first_name = DEMO_NAME
+        if not verify_password(password, user.hashed_password):
+            raise ValueError(
+                "That email belongs to a local account. Enter its password "
+                "or choose a different email."
+            )
+        user.first_name = first_name
 
     existing_watches = db.scalar(
-        select(func.count(ProductWatch.id)).where(ProductWatch.user_id == user.id)
+        select(func.count(ProductWatch.id)).where(
+            ProductWatch.user_id == user.id,
+            ProductWatch.product_url.like("https://example.com/demo/%"),
+        )
     )
     if existing_watches:
         db.commit()
         print(
-            f"Demo account already has {existing_watches} watches; "
+            f"Demo data already exists for {email}; "
             "no duplicate sample data was added."
         )
         return False
@@ -148,9 +178,10 @@ def seed_demo_data(db: Session) -> bool:
 
 def main() -> int:
     require_local_database(DATABASE_URL)
+    first_name, email, password = prompt_for_account()
     with SessionLocal() as db:
-        seed_demo_data(db)
-    print(f"Demo login: {DEMO_EMAIL}")
+        seed_demo_data(db, first_name, email, password)
+    print(f"Demo account ready for {email}.")
     return 0
 
 
