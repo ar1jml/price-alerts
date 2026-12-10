@@ -36,6 +36,19 @@ Price Alerts is a full-stack web application with a FastAPI backend, SQLAlchemy/
 - Email and browser-push delivery require environment credentials and live verification.
 - Avatar files are stored on the local backend filesystem and require durable object storage for a production multi-instance deployment.
 
+## Remaining before production launch
+
+The core MVP is implemented. Complete and verify these deployment and operational tasks before a public launch:
+
+- [ ] Configure exactly one recurring price-check worker and verify it with representative live eBay US listings.
+- [ ] Configure SMTP and VAPID credentials, then test password-reset email and browser-push delivery end to end.
+- [ ] Apply database migrations and verify that backups can be restored.
+- [ ] Move avatar files to durable shared storage before running multiple backend instances.
+- [ ] Set up monitoring and log retention for application, database, provider, worker, and notification failures.
+- [ ] Complete production security and shopper acceptance checks, including mobile use, account deletion, secret rotation, and incident procedures.
+
+The current MVP supports automatic checks for eBay US only. Additional stores, currency or locale preferences, quiet hours, and shared watch lists are future product scope, not launch requirements for this MVP.
+
 ## Product flow
 
 The intended user journey is:
