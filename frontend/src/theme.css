@@ -69,6 +69,10 @@ html[data-theme='dark'] #app :is(
   .profile-preview,
   .stat-card,
   .card,
+  .chart-card,
+  .product-card,
+  .filter-card,
+  .history-card,
   .products-card,
   .table-card,
   .stores-card,
@@ -83,6 +87,11 @@ html[data-theme='dark'] #app :is(
   background-color: var(--app-surface);
   border-color: var(--app-border);
   color: var(--app-text);
+}
+
+html[data-theme='dark'] #app .chart-card {
+  background-color: #17181a;
+  border-color: #2c2d30;
 }
 
 html[data-theme='dark'] #app .stat-icon {
@@ -131,6 +140,8 @@ html[data-theme='dark'] #app :is(
 
 html[data-theme='dark'] #app :is(
   .page-header p,
+  .chart-header p,
+  .history-header p,
   .section-header p,
   .profile-preview span,
   .form-group small,

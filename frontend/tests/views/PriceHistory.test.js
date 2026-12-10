@@ -80,6 +80,25 @@ describe('Price history', () => {
     expect(wrapper.text()).not.toContain('iPhone 15')
   })
 
+  it('does not link demo listings to the example.com placeholder', async () => {
+    const demoWatch = {
+      ...firstWatch,
+      name: 'Demo Fitness Watch',
+      product_url: 'https://example.com/demo/fitness-watch',
+    }
+    listProductWatches.mockResolvedValue([demoWatch])
+    listProductWatchPriceHistory.mockResolvedValue(
+      observations(demoWatch, [65.5, 70]).map(record => ({ ...record, source: 'demo' })),
+    )
+
+    const wrapper = mountPriceHistory()
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Open product listing')
+    expect(wrapper.find('a[href^="https://example.com"]').exists()).toBe(false)
+    expect(wrapper.find('tbody').text()).toContain('demo')
+  })
+
   it('loads history for the selected watch and applies the period filter', async () => {
     const wrapper = mountPriceHistory()
     await flushPromises()

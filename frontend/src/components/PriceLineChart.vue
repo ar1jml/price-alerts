@@ -11,7 +11,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { use } from 'echarts/core'
+import { graphic, use } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { AriaComponent, GridComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
@@ -42,8 +42,9 @@ let themeObserver
 
 const option = computed(() => {
   const textColor = isDark.value ? '#9ca3af' : '#6b7280'
-  const borderColor = isDark.value ? '#374151' : '#e5e7eb'
+  const borderColor = isDark.value ? '#2c2d30' : '#e5e7eb'
   const valueColor = isDark.value ? '#f3f4f6' : '#111827'
+  const accentColor = '#34c38f'
 
   return {
     animationDuration: 200,
@@ -67,7 +68,14 @@ const option = computed(() => {
       confine: true,
       backgroundColor: isDark.value ? '#1f2937' : '#ffffff',
       borderColor,
+      borderRadius: 8,
+      padding: [10, 14],
       textStyle: { color: valueColor },
+      extraCssText: 'box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);',
+      axisPointer: {
+        type: 'line',
+        lineStyle: { color: isDark.value ? '#4b4d52' : '#cbd5e1', width: 1 },
+      },
       valueFormatter: value => `${props.currency} ${Number(value).toFixed(2)}`,
     },
     xAxis: {
@@ -88,18 +96,30 @@ const option = computed(() => {
         color: textColor,
         formatter: value => `${props.currency} ${Number(value).toFixed(2)}`,
       },
-      splitLine: { lineStyle: { color: borderColor, type: 'dashed' } },
+      splitLine: { lineStyle: { color: borderColor } },
     },
     series: [{
       type: 'line',
+      name: 'Price',
       data: props.points.map(point => point.value),
       smooth: true,
-      showSymbol: props.points.length <= 30,
+      showSymbol: false,
       symbolSize: 7,
-      lineStyle: { color: '#3b82f6', width: 3 },
-      itemStyle: { color: '#3b82f6' },
+      lineStyle: { color: accentColor, width: 3 },
+      itemStyle: { color: accentColor },
+      emphasis: {
+        scale: 1.4,
+        itemStyle: {
+          color: isDark.value ? '#1f2937' : '#ffffff',
+          borderColor: accentColor,
+          borderWidth: 3,
+        },
+      },
       areaStyle: {
-        color: isDark.value ? 'rgba(59, 130, 246, 0.14)' : 'rgba(59, 130, 246, 0.08)',
+        color: new graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(52, 195, 143, 0.32)' },
+          { offset: 1, color: 'rgba(52, 195, 143, 0.02)' },
+        ]),
       },
     }],
   }

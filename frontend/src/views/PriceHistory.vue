@@ -75,7 +75,12 @@
 
         <div>
           <h2>{{ selectedWatch.name }}</h2>
-          <a :href="selectedWatch.product_url" target="_blank" rel="noopener noreferrer">
+          <a
+            v-if="!isPlaceholderListing(selectedWatch.product_url)"
+            :href="selectedWatch.product_url"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Open product listing
           </a>
         </div>
@@ -166,9 +171,15 @@
             >
               <td>{{ formatDate(record.observed_at) }}</td>
               <td>
-                <a :href="record.product_url" target="_blank" rel="noopener noreferrer">
+                <a
+                  v-if="!isPlaceholderListing(record.product_url)"
+                  :href="record.product_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {{ record.source.replaceAll('_', ' ') }}
                 </a>
+                <span v-else>{{ record.source.replaceAll('_', ' ') }}</span>
               </td>
 
               <td class="price">
@@ -245,6 +256,10 @@ const chartPoints = computed(() =>
     }))
     .filter(point => point.label && Number.isFinite(point.value)),
 )
+
+function isPlaceholderListing(productUrl) {
+  return productUrl.startsWith('https://example.com/demo/')
+}
 
 onMounted(loadWatches)
 
@@ -530,6 +545,7 @@ function changeLabel(index) {
   align-items: center;
   gap: 8px;
   font-size: 13px;
+  color: #34c38f;
 }
 
 .legend-line {
