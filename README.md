@@ -64,7 +64,7 @@ See the [Implementation Guide](./Implementation_Guide.md) for prerequisites, env
 
 Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`. Configure all required secrets locally and never commit environment-specific values.
 
-### Try the local demo account
+### Seed and sign in to the local demo account
 
 After starting the local PostgreSQL database and applying the backend setup, seed a demo account with chart data:
 
@@ -73,17 +73,11 @@ cd backend
 python -m app.tasks.seed_demo_data
 ```
 
-The seed command refuses database hosts other than `localhost`, `127.0.0.1`, or `::1`. It is for local development only and must not be used against a deployed database. It prompts for a display name, login email, and password twice; password input is hidden and must be at least eight characters. You can choose your own credentials. If the email already belongs to a local account, enter that account's password to seed its demo data without changing the password.
+The seed command refuses database hosts other than `localhost`, `127.0.0.1`, or `::1`. It is for local development only and must not be used against a deployed database. When prompted, enter a display name, a new email address (or an existing account's email and current password), and a password twice. Password input is hidden and must be at least eight characters. The seed command does not reset an existing account's password.
 
-Sign in at `http://localhost:5173/register?mode=signin` using the email and password entered during seeding. No email is sent by the seed command.
+Once the backend and frontend are running, open `http://localhost:5173/register?mode=signin` and sign in with the same email and password you entered during seeding. No email is sent by the seed command. If the email is already registered and you do not know its password, choose a different email for the demo account.
 
 The demo account includes three sample products, 30 days of price history for each, and one unread target-price alert. Open the Dashboard to try its 7-, 30-, and 90-day trends, or open Price History to switch products and date ranges. Sample product URLs use `example.com`; they do not represent live listings or support automatic price checks. Running the seed command again for the same account will not add duplicate sample watches.
-
-For local testing, use this email when prompted by the seed command and choose a disposable password:
-
-- Email: `user@example.com`
-
-The seed command asks you to enter the password twice. Use it only with a local development database; do not commit passwords or use them for production accounts.
 
 ## Documentation
 
