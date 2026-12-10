@@ -77,7 +77,7 @@ The seed command refuses database hosts other than `localhost`, `127.0.0.1`, or 
 
 Once the backend and frontend are running, open `http://localhost:5173/register?mode=signin` and sign in with the same email and password you entered during seeding. No email is sent by the seed command. If the email is already registered and you do not know its password, choose a different email for the demo account.
 
-The demo account includes three sample products, 30 days of price history for each, and one unread target-price alert. Open the Dashboard to try its 7-, 30-, and 90-day trends, or open Price History to switch products and date ranges. Sample product URLs use `example.com`; they do not represent live listings or support automatic price checks. Running the seed command again for the same account will not add duplicate sample watches.
+The demo account includes two sample products, 30 days of price history for each, and one unread target-price alert. Open the Dashboard to try its 7-, 30-, and 90-day trends, or open Price History to switch products and date ranges. Sample product URLs use `example.com`; they do not represent live listings or support automatic price checks. Running the seed command again for the same account removes the retired fitness-watch sample and does not add duplicate sample watches.
 
 ## Documentation
 

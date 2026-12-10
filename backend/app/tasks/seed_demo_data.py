@@ -3,7 +3,7 @@ from decimal import Decimal
 from getpass import getpass
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password, verify_password
@@ -31,14 +31,8 @@ PRODUCTS = (
         "daily_drop": Decimal("4.20"),
         "target_price": Decimal("549.99"),
     },
-    {
-        "name": "Demo Fitness Watch",
-        "slug": "fitness-watch",
-        "base_price": Decimal("329.99"),
-        "daily_drop": Decimal("3.40"),
-        "target_price": Decimal("219.99"),
-    },
 )
+RETIRED_DEMO_FITNESS_WATCH_URL = "https://example.com/demo/fitness-watch"
 PRICE_VARIATION = (
     Decimal("0.00"),
     Decimal("2.40"),
@@ -57,6 +51,31 @@ def require_local_database(database_url: str) -> None:
             "Demo data can only be seeded into a local database "
             "(localhost, 127.0.0.1, or ::1)."
         )
+
+
+def remove_retired_demo_fitness_watch(db: Session, user_id: int) -> int:
+    watches = list(db.scalars(
+        select(ProductWatch).where(
+            ProductWatch.user_id == user_id,
+            ProductWatch.product_url == RETIRED_DEMO_FITNESS_WATCH_URL,
+        )
+    ))
+    watch_ids = [watch.id for watch in watches]
+    if watch_ids:
+        db.execute(
+            delete(PriceObservation).where(PriceObservation.watch_id.in_(watch_ids))
+        )
+    db.execute(
+        delete(PriceAlert).where(
+            or_(
+                PriceAlert.watch_id.in_(watch_ids),
+                PriceAlert.product_url == RETIRED_DEMO_FITNESS_WATCH_URL,
+            )
+        )
+    )
+    if watch_ids:
+        db.execute(delete(ProductWatch).where(ProductWatch.id.in_(watch_ids)))
+    return len(watch_ids)
 
 
 def prompt_for_account() -> tuple[str, str, str]:
@@ -101,6 +120,7 @@ def seed_demo_data(
             )
         user.first_name = first_name
 
+    remove_retired_demo_fitness_watch(db, user.id)
     existing_watches = db.scalar(
         select(func.count(ProductWatch.id)).where(
             ProductWatch.user_id == user.id,
@@ -172,7 +192,7 @@ def seed_demo_data(
         read_at=None,
     ))
     db.commit()
-    print("Created 3 demo watches, 90 price observations, and 1 unread alert.")
+    print("Created 2 demo watches, 60 price observations, and 1 unread alert.")
     return True
 
 
