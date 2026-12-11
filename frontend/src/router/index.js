@@ -1,15 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Users from '../views/Users.vue'
-import Login from '../views/Login.vue'
-import Register from '../views/Register.vue'
-import Dashboard from '../views/Dashboard.vue'
-import DashboardHome from '../views/DashboardHome.vue'
-import Products from '../views/Products.vue'
-import Alerts from '../views/Alerts.vue'
-import Stores from '../views/Stores.vue'
-import PriceHistory from '../views/PriceHistory.vue'
-import Settings from '../views/Settings.vue'
-import PasswordReset from '../views/PasswordReset.vue'
+
+const Login = () => import('../views/Login.vue')
+const Register = () => import('../views/Register.vue')
+const PasswordReset = () => import('../views/PasswordReset.vue')
+const Dashboard = () => import('../views/Dashboard.vue')
+const DashboardHome = () => import('../views/DashboardHome.vue')
+const Products = () => import('../views/Products.vue')
+const Alerts = () => import('../views/Alerts.vue')
+const Stores = () => import('../views/Stores.vue')
+const PriceHistory = () => import('../views/PriceHistory.vue')
+const Settings = () => import('../views/Settings.vue')
+const Users = () => import('../views/Users.vue')
 const routes = [
   {
     path: '/',
