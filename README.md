@@ -102,7 +102,7 @@ The demo account includes two sample products, 30 days of price history for each
 
 MIT License
 
-Copyright (c) 2026 Arafat J.
+Copyright (c) 2026 Massachusetts Institute of Technology.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
