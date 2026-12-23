@@ -142,4 +142,22 @@ describe('Price history', () => {
     expect(wrapper.text()).toContain('You have no product watches yet')
     expect(listProductWatchPriceHistory).not.toHaveBeenCalled()
   })
+
+  it('refreshes the watch list from the empty state', async () => {
+    listProductWatches
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([firstWatch])
+    const wrapper = mountPriceHistory()
+    await flushPromises()
+
+    const refreshButton = wrapper.find('.refresh-btn')
+    expect(refreshButton.element.disabled).toBe(false)
+
+    await refreshButton.trigger('click')
+    await flushPromises()
+
+    expect(listProductWatches).toHaveBeenCalledTimes(2)
+    expect(listProductWatchPriceHistory).toHaveBeenCalledWith('1')
+    expect(wrapper.text()).toContain('Wireless Headphones')
+  })
 })

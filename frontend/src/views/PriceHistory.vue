@@ -9,7 +9,7 @@
       <button
         class="refresh-btn"
         type="button"
-        :disabled="loadingWatches || loadingHistory || !watches.length"
+        :disabled="loadingWatches || loadingHistory"
         @click="refreshData"
       >
         {{ loadingWatches || loadingHistory ? 'Refreshing...' : '↻ Refresh' }}
